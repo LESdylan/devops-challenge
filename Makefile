@@ -7,6 +7,7 @@
 #    make mutate     break the solution on purpose, the tests must notice      #
 #    make compare    grade other submissions with the same tests               #
 #    make trace      every requirement and review point, against the reports   #
+#    make assess     the challenge's own two workflows, step by step (Linux)   #
 #                                                                              #
 # **************************************************************************** #
 
@@ -82,6 +83,10 @@ compare: $(VENV) $(BIN_DIR)/kind
 report: $(VENV)
 	$(PYTHON) tools/compare/report.py
 
+# The maintainers' own two workflows, step by step. For an ubuntu runner.
+assess: $(VENV)
+	$(PYTHON) tools/assess/run.py $(SUBJECT_ROOT)
+
 # Every demand of the READMEs and of the maintainers' review, against the reports.
 trace: $(VENV)
 	$(PYTHON) tools/trace/matrix.py --subject $(SLUG) $(TRACE)
@@ -131,4 +136,4 @@ fclean: clean
 re: fclean all
 
 .PHONY: all test fast static selftest image cluster terraform vm mutate compare \
-        report trace fixture tools clean fclean re
+        report assess trace fixture tools clean fclean re
