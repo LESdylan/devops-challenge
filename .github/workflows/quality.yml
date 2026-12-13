@@ -11,6 +11,9 @@ on:
       prs:
         description: Upstream pull requests to grade alongside ours
         default: "102 124 93 156 150 166 69 5"
+      only:
+        description: Run just these jobs (suites assessment boot mutation scoreboard field), or all
+        default: all
 
 permissions:
   contents: read
@@ -24,6 +27,7 @@ env:
 
 jobs:
   suites:
+    if: ${{ !inputs.only || inputs.only == 'all' || contains(inputs.only, 'suites') }}
     name: ${{ matrix.suite }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -49,6 +53,7 @@ jobs:
           include-hidden-files: true
 
   assessment:
+    if: ${{ !inputs.only || inputs.only == 'all' || contains(inputs.only, 'assessment') }}
     name: the challenge's own CI
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -66,6 +71,7 @@ jobs:
       - run: make assess
 
   boot:
+    if: ${{ !inputs.only || inputs.only == 'all' || contains(inputs.only, 'boot') }}
     name: boot a real VM
     runs-on: ubuntu-latest
     timeout-minutes: 40
@@ -108,6 +114,7 @@ jobs:
           include-hidden-files: true
 
   mutation:
+    if: ${{ !inputs.only || inputs.only == 'all' || contains(inputs.only, 'mutation') }}
     name: mutation testing
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -130,6 +137,7 @@ jobs:
           include-hidden-files: true
 
   compare:
+    if: ${{ !inputs.only || inputs.only == 'all' || contains(inputs.only, 'compare') || contains(inputs.only, 'scoreboard') }}
     name: scoreboard
     runs-on: ubuntu-latest
     timeout-minutes: 150
@@ -175,6 +183,7 @@ jobs:
   # covers the whole field and not only the eight graded above. Same rule as
   # the scoreboard: their files are data, no Terraform on the runner.
   field:
+    if: ${{ !inputs.only || inputs.only == 'all' || contains(inputs.only, 'field') }}
     name: field ${{ matrix.shard }}/6
     runs-on: ubuntu-latest
     timeout-minutes: 120
@@ -198,7 +207,7 @@ jobs:
   field-report:
     name: field report
     needs: field
-    if: always()
+    if: ${{ always() && (!inputs.only || inputs.only == 'all' || contains(inputs.only, 'field')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

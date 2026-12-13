@@ -60,8 +60,15 @@ def checkout(number, upstream):
 
 def grade(suites, name, tree):
     """Failing tests are the result being measured, so make's exit code is not an error here."""
+    env = dict(os.environ)
+    if name != "ours":
+        # Another candidate's failures are its verdicts: one line each, no traceback.
+        env["PYTEST_ADDOPTS"] = (env.get("PYTEST_ADDOPTS", "") + " -q --tb=no -rf").strip()
+        print(f"\n==== grading {name}: a failure below is a gap in that submission, recorded, "
+              f"not an error of this job ====", flush=True)
     for suite in suites:
-        subprocess.run(["make", suite, f"SUBJECT_ROOT={tree}", f"SUBJECT_NAME={name}"], cwd=ROOT)
+        subprocess.run(["make", "--no-print-directory", suite, f"SUBJECT_ROOT={tree}", f"SUBJECT_NAME={name}"],
+                       cwd=ROOT, env=env)
 
 
 def main():
