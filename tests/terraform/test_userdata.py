@@ -1,4 +1,4 @@
-from lib import terraform as tf, userdata
+from lib import plan as graph, terraform as tf, userdata
 from lib.terraform import case
 
 
@@ -18,6 +18,8 @@ def test_t52_build_real_app(user_data, subject):
     assert subject.dockerfile.is_file() and app.is_file(), "Missing Dockerfile or app/app.py for payload comparison"
     assert userdata.builds(user_data, subject.dockerfile.read_bytes(), app.read_bytes()), (
         "Expected docker build with this subject's Dockerfile and app/app.py or a repository fetch")
+    assert userdata.runs_built_image(user_data), (
+        "The image that is built is not the one that runs. Built from the app, ran %s" % userdata.docker_runs(user_data))
 
 
 @case("required")
@@ -37,10 +39,13 @@ def test_t55_docker_respects_firewall(user_data):
 
 
 @case("reviewer")
-def test_t56_container_listen_port(user_data, image_port, host_port):
-    runs = userdata.docker_runs(user_data)
-    assert userdata.listens_on(user_data, image_port, host_port), (
-        "Container must listen on %d. Dockerfile default=%d, run commands=%s" % (host_port, image_port, runs))
+def test_t56_container_listens_on_the_open_port(user_data, image_port, plan):
+    public = [r for r in graph.ingress(plan) if "0.0.0.0/0" in r.sources]
+    assert len(public) == 1 and public[0].start == public[0].end, "Expected one public port, saw %s" % public
+    port = public[0].start
+    assert userdata.listens_on(user_data, image_port, port), (
+        "The security group opens %d but the container listens elsewhere. Dockerfile default=%d, run commands=%s"
+        % (port, image_port, userdata.docker_runs(user_data)))
 
 
 @case("excellence")

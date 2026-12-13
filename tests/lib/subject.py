@@ -13,7 +13,8 @@ class Subject:
         self.root = Path(root or os.environ.get("SUBJECT_ROOT") or REPO_ROOT).resolve()
         self.name = name or os.environ.get("SUBJECT_NAME") or "ours"
         self.slug = re.sub(r"[^a-z0-9]+", "-", self.name.lower()).strip("-")
-        self.is_ours = self.name == "ours"
+        # A mutant is our solution with one defect, so the tests that pin our design apply to it.
+        self.is_ours = self.name == "ours" or self.name.startswith("mutant-")
         self.app_dir = self.root / "intern-task-app"
         self.dockerfile = self.app_dir / "Dockerfile"
         self.k8s_dir = self.app_dir / "k8s"

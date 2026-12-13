@@ -145,11 +145,11 @@ with `b64`/`gz+b64` encodings are all unpacked before analysis):
 |-----|------------|---------|
 | t50 | required   | creates a non-root user with passwordless sudo (`NOPASSWD`) |
 | t51 | required   | installs Docker |
-| t52 | required   | builds the real app: the payload carries the subject's own `Dockerfile` and `app/app.py` byte for byte, or fetches the repository; and runs `docker build` |
+| t52 | required   | builds the real app: the payload carries the subject's own `Dockerfile` and `app/app.py` byte for byte, or fetches the repository; runs `docker build`; and the image that runs is the one that was built |
 | t53 | required   | a systemd unit runs the container and is enabled (`systemctl enable`, `WantedBy=`), with a restart policy |
 | t54 | required   | a host firewall is enabled, default-deny inbound, and allows `host_port` |
 | t55 | reviewer   | the firewall is not bypassed by Docker: either host networking, or a loopback-only publish, or explicit `DOCKER-USER` rules |
-| t56 | reviewer   | the container is told the port (`PORT=<host_port>`), or `host_port` equals `image_port` |
+| t56 | reviewer   | the container listens on the port the security group opens to the world: `PORT=<that port>` is passed, or it is the image default |
 | t57 | excellence | under 16 kB once rendered (the EC2 `user_data` limit) |
 | t58 | excellence | valid against the cloud-init schema (`cloud-init schema` in an `ubuntu:24.04` container) when it is `#cloud-config`; `shellcheck` clean when it is a script |
 

@@ -172,6 +172,13 @@ def builds(view, dockerfile, app):
                 and (fetch or (carries(view, "Dockerfile", dockerfile) and carries(view, "app/app.py", app))))
 
 
+def runs_built_image(view):
+    """The unit must run the image that was built, not something else that happens to serve HTTP."""
+    builds = re.findall(r'\bdocker\s+(?:buildx\s+)?build\b[^\n]*', view.executable)
+    tags = [t for cmd in builds for t in re.findall(r'(?:-t\s*|--tag[=\s]+)["\']?([^\s"\']+)', cmd)]
+    return not tags or any(tag in cmd.split() for cmd in docker_runs(view) for tag in tags)
+
+
 def service(view):
     units = {k.rsplit("/", 1)[-1]: v.decode(errors="replace") for k, v in view.files.items()
              if k.endswith(".service")}
