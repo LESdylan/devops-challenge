@@ -1,5 +1,10 @@
-resource "terraform_data" "bootstrap_revision" {
-  input = var.bootstrap_revision
+# Everything the instance is replaced for. user_data itself is ignored below,
+# so this is the list: the host settings the rest of the plan relies on, and a
+# revision to bump for anything else, such as a new version of the app.
+# One JSON string, so the state holds it the same way whatever each field's
+# type; a plan still shows which field changed.
+resource "terraform_data" "bootstrap" {
+  input = jsonencode(merge(local.host, { revision = var.bootstrap_revision }))
 }
 
 resource "aws_instance" "app" {
@@ -31,10 +36,11 @@ resource "aws_instance" "app" {
     # ignoring it keeps the instance out of every unrelated plan.
     ignore_changes = [user_data]
 
-    # The other half: when a new bootstrap must go out, say so by changing
-    # bootstrap_revision. That replaces the instance, and the new one boots
-    # with the user_data of the day.
-    replace_triggered_by = [terraform_data.bootstrap_revision]
+    # The other half: what must reach the machine replaces it. A new port or
+    # SSH setting, which the security group follows too, or a deliberate
+    # bootstrap_revision for a new app version. The new instance boots with
+    # the user_data of the day.
+    replace_triggered_by = [terraform_data.bootstrap]
 
     precondition {
       condition     = length(local.user_data) <= 16384

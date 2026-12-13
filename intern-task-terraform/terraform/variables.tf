@@ -64,13 +64,13 @@ variable "ssh_public_key" {
 }
 
 variable "host_firewall_allows_ssh" {
-  description = "Also open SSH (from ssh_cidr only) in the instance's own firewall. Off by default: the brief asks for the app port to be the only reachable one."
+  description = "Also open SSH (from ssh_cidr only) in the instance's own firewall. Off by default: the brief asks for the app port to be the only reachable one. Read at first boot, so changing it replaces the instance."
   type        = bool
   default     = false
 }
 
 variable "bootstrap_revision" {
-  description = "Change this to roll out a new bootstrap. user_data only runs at first boot, so the only honest way to apply a new one is a new instance, and that should be a decision rather than a side effect."
+  description = "Change this to roll out a new version of the app. user_data only runs at first boot, so the only honest way to apply a new one is a new instance, and that should be a decision rather than a side effect of an edit."
   type        = string
   default     = "1"
 }

@@ -4,7 +4,7 @@ Both tasks in one branch, because the Terraform module builds the first task's
 Dockerfile. The diff only touches `intern-task-app/`, `intern-task-terraform/`
 and the one workflow file.
 
-## Check it yourself
+## What I ran
 
 ```bash
 cd intern-task-app
@@ -12,6 +12,7 @@ docker build -t intern-task-app:local .
 kind create cluster --name intern-task
 kind load docker-image intern-task-app:local --name intern-task
 kubectl apply -f k8s/ && kubectl rollout status deployment/intern-task-app --timeout=60s
+#   deployment "intern-task-app" successfully rolled out      (about 6 s)
 kubectl port-forward svc/intern-task-app 8080:80 &
 curl -sf localhost:8080/healthz   # ok
 curl -sf localhost:8080/          # hello from intern-task
@@ -19,16 +20,16 @@ curl -sf localhost:8080/          # hello from intern-task
 cd ../intern-task-terraform/terraform
 export AWS_ACCESS_KEY_ID=fake AWS_SECRET_ACCESS_KEY=fake AWS_DEFAULT_REGION=us-east-1
 terraform fmt -check -recursive && terraform init && terraform validate
-terraform plan -var ssh_cidr=203.0.113.7/32   # 12 to add
-sh tests/replacement.sh                       # what a change does to an existing instance
+terraform plan -var ssh_cidr=203.0.113.7/32   # Plan: 12 to add
+sh tests/replacement.sh                       # re-plans against an applied state, output below
 ```
 
 ## Task 1: the app
 
 - **Base image:** `python:3.14-alpine`, pinned by digest. The app is one file
-  on the standard library, so nothing has to compile against musl, and the
-  image is less than half of one built on `python:3.14-slim` (18 MB against
-  43 MB on a GitHub runner).
+  on the standard library, so nothing has to compile against musl. The image
+  is 18 MB, against 43 MB for the same app on `python:3.14-slim`
+  (`docker image inspect` on a GitHub runner).
 - **PID 1 is `tini`.** Python as PID 1 ignores SIGTERM and never reaps
   orphans. I measured both: `docker stop` took 10 s and ended in a kill, a pod
   took its whole grace period to go, and 5 of 5 orphaned processes stayed as
@@ -43,8 +44,11 @@ sh tests/replacement.sh                       # what a change does to an existin
   `containerPort`; probes and Service use the port by name.
 
 Nice-to-haves: non-root (numeric UID, so `runAsNonRoot` can verify it), requests
-and limits, read-only root, no capabilities. **No multi-stage build**: nothing
-is compiled, so there is no build stage to discard.
+and limits, read-only root, no capabilities. The image also carries bytecode
+for what the app imports: the base ships none, and a read-only container
+cannot write any, so each start compiled 60 modules again (80 ms).
+**No multi-stage build**: nothing is compiled, so there is no build stage to
+discard.
 
 ## Task 2a: what was wrong with the pipeline
 
@@ -91,18 +95,21 @@ second literally, so SSH is closed on the host by default.
 
 ### `user_data` and replacement
 
-`lifecycle { ignore_changes = [user_data] }`, with `replace_triggered_by` on a
-`bootstrap_revision` variable.
+The general mechanism: `lifecycle { ignore_changes = [user_data] }`, with
+`replace_triggered_by` on a `terraform_data` that lists what must reach the
+machine.
 
-cloud-init runs `user_data` once, at first boot. So when it changes, a
-provider can only replace the instance (the one way the new script runs, at
-the price of the machine) or update it in place (which stops and starts it for
-a script that will never run again). `user_data_replace_on_change` picks
-between those two, and neither suits a change that was not aimed at the
-instance, such as an edit to the app source the module embeds.
-`ignore_changes` states what is true: a later `user_data` cannot reach this
-machine, so it is not a difference to act on. Rolling out a new bootstrap then
-becomes a decision: change `bootstrap_revision` and the instance is replaced.
+cloud-init runs `user_data` once, at first boot, so a later `user_data`
+cannot reach a running instance. Replacing it on every difference destroys
+the machine for an edit to a comment; updating it in place stops and starts
+it for a script that will not run again. So differences are ignored, and the
+instance is replaced only for what the rest of the plan depends on:
+
+- the port and the SSH settings, because the security group follows them,
+  and a group on the new port in front of a host on the old one would be
+  wrong while the plan says nothing changed;
+- `bootstrap_revision`, the deliberate way to roll out a new version of the
+  app, whose source the module embeds.
 
 A plan from scratch cannot show any of this, so the module ships
 `tests/replacement.sh`. It plans against the state an apply would have left,
@@ -112,13 +119,16 @@ with the real provider:
 ok    nothing changed                       the instance is not in the plan
 ok    an unrelated resource added           the instance is not in the plan
 ok    app source edited, so new user_data   the instance is not in the plan
+ok    the app's port changed                the instance will be replaced due to changes in replace_triggered_by
+ok    SSH opened in the host firewall       the instance will be replaced due to changes in replace_triggered_by
 ok    bootstrap_revision changed            the instance will be replaced due to changes in replace_triggered_by
 ```
 
-One measurement differs from the README. With the provider locked here
-(6.75.0), a changed `user_data` is by default updated in place, not replaced;
-replacement needs `user_data_replace_on_change = true`. I pinned the
-provider's major version because this behaviour belongs to it.
+A note on the provider: with the version locked here (6.75.0), a changed
+`user_data` is updated in place by default, and replacement needs
+`user_data_replace_on_change = true`. The mechanism above gives the same
+result either way; I pinned the provider's major version because the default
+belongs to it.
 
 ## What I could not test
 
@@ -159,13 +169,5 @@ reads "must be replaced".
 
 </details>
 
-<details>
-<summary>Where the evidence lives</summary>
-
-The tests behind each claim are on the `solution` branch of my fork, outside
-this PR: a black-box suite written before the solution, a mutation run that
-breaks the solution 76 ways to check the tests notice, and the VM boot above.
-`docs/TRACEABILITY.md` there maps every sentence of both READMEs to the test
-that verifies it.
-
-</details>
+The tests behind these claims, the VM boot included, are on the `solution`
+branch of my fork, outside this PR.

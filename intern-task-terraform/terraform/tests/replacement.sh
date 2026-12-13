@@ -59,7 +59,14 @@ expect "is not in the plan" "an unrelated resource added"
 echo '# a later edit' >>../../intern-task-app/app/app.py
 expect "is not in the plan" "app source edited, so new user_data"
 
-expect "will be replaced due to changes in replace_triggered_by" \
-    "bootstrap_revision changed" -var bootstrap_revision=2
+# The security group follows these, so the host must follow them too.
+replaced="will be replaced due to changes in replace_triggered_by"
+cp ../../intern-task-app/Dockerfile "$work/Dockerfile"
+sed 's/^ENV PORT=.*/ENV PORT=9090/' "$work/Dockerfile" >../../intern-task-app/Dockerfile
+expect "$replaced" "the app's port changed"
+cp "$work/Dockerfile" ../../intern-task-app/Dockerfile
+
+expect "$replaced" "SSH opened in the host firewall" -var host_firewall_allows_ssh=true
+expect "$replaced" "bootstrap_revision changed" -var bootstrap_revision=2
 
 exit "$failures"
