@@ -6,6 +6,7 @@
 #    make fast       static checks and tool self-tests, no daemon needed       #
 #    make mutate     break the solution on purpose, the tests must notice      #
 #    make compare    grade other submissions with the same tests               #
+#    make trace      every requirement and review point, against the reports   #
 #                                                                              #
 # **************************************************************************** #
 
@@ -15,11 +16,14 @@ NAME        := devops-challenge
 
 SUBJECT_ROOT ?= $(CURDIR)
 SUBJECT_NAME ?= ours
-PRS          ?= 102 93 156 150 166
+# The five strongest by a first pass over all 166, the one a maintainer
+# reviewed (69) and the one a maintainer approved (5).
+PRS          ?= 102 93 156 150 166 69 5
 UPSTREAM     := https://github.com/atomityhq/devops-challenge.git
 
-KIND_VERSION       := v0.33.0
-ACTIONLINT_VERSION := 1.7.12
+KIND_VERSION        := v0.33.0
+KUBECONFORM_VERSION := v0.8.0
+ACTIONLINT_VERSION  := 1.7.12
 export TF_VERSION   ?= 1.12.0
 
 CACHE_DIR   := $(CURDIR)/.cache
@@ -46,7 +50,7 @@ test: static image cluster terraform
 
 fast: static selftest
 
-static: $(VENV) $(BIN_DIR)/actionlint
+static: $(VENV) $(BIN_DIR)/actionlint $(BIN_DIR)/kubeconform
 	$(PYTEST) -m static $(call JUNIT,static)
 
 image: $(VENV)
@@ -78,9 +82,17 @@ compare: $(VENV) $(BIN_DIR)/kind
 report: $(VENV)
 	$(PYTHON) tools/compare/report.py
 
+# Every demand of the READMEs and of the maintainers' review, against the reports.
+trace: $(VENV)
+	$(PYTHON) tools/trace/matrix.py --subject $(SLUG) $(TRACE)
+
+# The state file the module's own replacement test starts from.
+fixture: $(VENV)
+	$(PYTHON) tools/fixture/seed.py
+
 # ---------------------------------- tooling --------------------------------- #
 
-tools: $(VENV) $(BIN_DIR)/kind $(BIN_DIR)/actionlint
+tools: $(VENV) $(BIN_DIR)/kind $(BIN_DIR)/actionlint $(BIN_DIR)/kubeconform
 
 $(VENV): tests/requirements.txt
 	python3 -m venv $(VENV)
@@ -92,6 +104,11 @@ $(BIN_DIR)/kind:
 	@mkdir -p $(BIN_DIR)
 	curl -fsSL -o $@ https://kind.sigs.k8s.io/dl/$(KIND_VERSION)/kind-$(OS)-$(ARCH)
 	@chmod +x $@
+
+$(BIN_DIR)/kubeconform:
+	@mkdir -p $(BIN_DIR)
+	curl -fsSL https://github.com/yannh/kubeconform/releases/download/$(KUBECONFORM_VERSION)/kubeconform-$(OS)-$(ARCH).tar.gz \
+		| tar -xz -C $(BIN_DIR) kubeconform
 
 $(BIN_DIR)/actionlint:
 	@mkdir -p $(BIN_DIR)
@@ -114,4 +131,4 @@ fclean: clean
 re: fclean all
 
 .PHONY: all test fast static selftest image cluster terraform vm mutate compare \
-        report tools clean fclean re
+        report trace fixture tools clean fclean re

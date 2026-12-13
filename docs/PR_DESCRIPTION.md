@@ -77,26 +77,32 @@ docker run --rm -p 8080:8080 -e PORT=8080 intern-task-app:local   # the README's
 
 ## Task 2a: what was wrong with the pipeline
 
-Three structural faults. None of them turns the check red, which is why a
-green run proved nothing.
+Two structural faults. Neither turns the check red, which is why a green run
+proved nothing.
 
 1. **It validated nothing.** No working directory: `terraform validate` ran at
    the repository root, where there is no `.tf` file, and reported "Success"
    on an empty configuration. I confirmed it: with a deliberately invalid
-   `.tf` in the module, the original workflow still passes.
+   `.tf` in the module, the original workflow still passes. (`fmt -check
+   -recursive` did reach the module, but only by recursing from the root.)
 2. **It never ran `terraform init`.** Once pointed at the module, `validate`
    fails with "Missing required provider" because it needs the provider
    schema. Added with `-backend=false -lockfile=readonly`: no backend, no
    credentials, and the committed lock file is the one that is used.
-3. **The path filter did not include the workflow file.** A pull request that
-   only fixes the pipeline would never run it. It also ignored
-   `intern-task-app/Dockerfile` and `app/`, which the module embeds: a change
-   there is a change to the instance's bootstrap.
 
-Smaller things fixed on the way: a read-only token (`contents: read`), actions
-pinned to a commit instead of a movable tag, superseded runs cancelled, a job
-timeout. The pipeline still only runs `fmt` and `validate`; `plan` was removed
-upstream on purpose and I left it out.
+Fixing the first without the second makes the pipeline fail on any module;
+fixing the second without the first changes nothing. They have to go together.
+
+Things I changed beyond those, which are judgement rather than repair:
+
+- The path filter now lists the workflow file itself, and
+  `intern-task-app/Dockerfile` and `app/`, which the module embeds. A change
+  to either is a change to what this pipeline checks.
+- A read-only token (`contents: read`), actions pinned to a commit instead of
+  a movable tag, superseded runs cancelled, a job timeout.
+
+It still only runs `fmt` and `validate`. `plan` was removed upstream because
+no shared workflow can supply every candidate's variables, and I left it out.
 
 ## Task 2b: the Terraform module
 
@@ -166,16 +172,26 @@ pinned the provider's major version for this reason: the behaviour of this
 attribute is the provider's, and it has changed before.
 
 How I checked it without an AWS account: a from-scratch plan cannot show what
-happens to an *existing* instance. I generate a state file from the plan, as
-if it had been applied, and run `terraform plan -refresh=false` with the real
-provider against it. Results for this module:
+happens to an *existing* instance. The module ships the state an apply would
+have left (`tests/fixtures/applied.tfstate.json`) and a script that plans
+against it with the real provider:
 
-| Change | Instance |
-|---|---|
-| nothing | no-op |
-| an unrelated resource added | no-op |
-| the embedded app source edited | no-op |
-| `bootstrap_revision` changed | replaced |
+```
+$ sh tests/replacement.sh
+ok    nothing changed                       the instance is not in the plan
+ok    an unrelated resource added           the instance is not in the plan
+ok    app source edited, so new user_data   the instance is not in the plan
+ok    bootstrap_revision changed            the instance will be replaced due to changes in replace_triggered_by
+```
+
+I did not use `terraform test` with a mock provider for this, because it
+cannot see the thing being tested. I tried: with
+`user_data_replace_on_change = true`, which the real provider plans as "must
+be replaced", a mock plans "updated in-place" and an assertion that the
+instance id is unchanged passes. The script above fails in both directions
+when the protection is removed: without `ignore_changes` the third line
+becomes "will be updated in-place", and with replacement forced it becomes
+"must be replaced".
 
 ### Does the bootstrap do what it claims
 
@@ -200,6 +216,7 @@ terraform init
 terraform validate
 terraform plan -var ssh_cidr=203.0.113.7/32       # 12 to add
 terraform plan -var ssh_cidr=0.0.0.0/0            # refused
+sh tests/replacement.sh                           # 4 ok
 ```
 
 ## Limits

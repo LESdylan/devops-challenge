@@ -106,21 +106,24 @@ class Runner:
         self.image = "hashicorp/terraform:" + os.environ.get("TF_VERSION", "1.12.0")
         CACHE.mkdir(parents=True, exist_ok=True)
 
-    def call(self, tree, args, cache=True):
+    def call(self, tree, args, cache=True, program="terraform", online=None):
+        """Run `program` in the module. Only init, and a subject's own test script, get network access."""
+        online = args[0] == "init" if online is None else online
         env = dict(ENV)
         if cache:
             env.update(TF_PLUGIN_CACHE_DIR=str(CACHE) if self.native else "/plugins",
                        TF_PLUGIN_CACHE_MAY_BREAK_DEPENDENCY_LOCK_FILE="1")
         if self.native:
             host = {k: os.environ[k] for k in ("PATH", "HOME", "TMPDIR") if k in os.environ}
-            if args[0] != "init":
+            if not online:
                 env.update(HTTPS_PROXY="http://127.0.0.1:9", HTTP_PROXY="http://127.0.0.1:9")
-            return run(["terraform", *args], cwd=tree / MODULE, env=dict(host, **env))
+            return run([program, *args], cwd=tree / MODULE, env=dict(host, **env))
         env["HOME"] = "/tmp"
-        opts = ["--user", "%d:%d" % (os.getuid(), os.getgid()), "-v", "%s:/w" % tree, "-w", "/w/" + str(MODULE)]
+        opts = ["--user", "%d:%d" % (os.getuid(), os.getgid()), "-v", "%s:/w" % tree, "-w", "/w/" + str(MODULE),
+                "--entrypoint", program]
         if cache:
             opts += ["-v", "%s:/plugins:ro" % CACHE]
-        if args[0] != "init":
+        if not online:
             opts += ["--network", "none"]
         if os.environ.get("TF_PLATFORM"):
             opts += ["--platform", os.environ["TF_PLATFORM"]]
@@ -131,7 +134,8 @@ class Runner:
     def init(self, tree):
         args = ["init", "-backend=false", "-input=false", "-no-color"]
         result = self.call(tree, args)
-        if not result.ok and re.search(r"checksums?|read-only file system", result.output, re.I):
+        # Terraform wraps its messages, so the phrase may be split across lines.
+        if not result.ok and re.search(r"checksums?|read-only file system", " ".join(result.output.split()), re.I):
             result = self.call(tree, args, cache=False)
         return checked(result, "terraform init -backend=false")
 
@@ -215,6 +219,56 @@ def lock_tracked(subject):
     result = checked(run(["git", "-C", subject.root, "ls-tree", "HEAD", "--",
                           path.relative_to(subject.root)]), "inspect committed lock file")
     return bool(result.stdout.strip())
+
+
+def shipped_test(tree):
+    """How a submission tests its own no-replacement claim: a `terraform test` file or a script, with state."""
+    module = tree / MODULE
+    for path in sorted(module.rglob("*.tftest.hcl")):
+        text = path.read_text(errors="replace")
+        runs = len(re.findall(r'(?m)^\s*run\s+"', text))
+        if runs >= 2 and len(re.findall(r"command\s*=\s*plan\b", text)) < runs:
+            return "terraform test", None
+    for path in sorted(module.rglob("*.sh")):
+        relative = path.relative_to(module)
+        if ({"tests", "test"} & set(relative.parts)
+                and re.search(r"tfstate|-refresh=false", path.read_text(errors="replace"))):
+            return "script", str(relative)
+    return None
+
+
+def run_shipped(runner, tree, found):
+    kind, path = found
+    if kind == "terraform test":
+        runner.init(tree)
+        return runner.call(tree, ["test", "-no-color"])
+    return runner.call(tree, [path], cache=False, program="sh", online=True)
+
+
+def judged(found, result):
+    """Whether a failing shipped test failed by its own verdict, rather than by crashing."""
+    kind, _ = found
+    if "panic:" in result.output:
+        return False
+    return kind != "terraform test" or "Test assertion failed" in result.output
+
+
+def unprotected(match):
+    kept = [item for item in match[2].split(",") if item.strip() and not item.strip().startswith("user_data")]
+    return match[1] + ",".join(kept) + match[3]
+
+
+def sabotage(tree):
+    """Take away whatever shields the instance from a user_data change, and make such a change replace it."""
+    for path in (tree / MODULE).rglob("*.tf"):
+        if ".terraform" in path.parts:
+            continue
+        text = re.sub(r"(?m)^[ \t]*user_data_replace_on_change\s*=.*\n", "", path.read_text())
+        text = re.sub(r"(?m)^[ \t]*ignore_changes\s*=\s*all[ \t]*\n", "", text)
+        text = re.sub(r"(ignore_changes\s*=\s*\[)([^\]]*)(\])", unprotected, text)
+        text = re.sub(r'(?m)^(resource\s+"aws_instance"\s+"[^"]+"\s*\{[ \t]*\n)',
+                      r"\1  user_data_replace_on_change = true\n", text)
+        writable_path(tree, path).write_text(text)
 
 
 def describe(change):

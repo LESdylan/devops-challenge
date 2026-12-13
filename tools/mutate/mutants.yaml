@@ -353,6 +353,21 @@
   expect: 'encrypted=True'
   why: The root volume is not encrypted.
 
+- id: tf-shipped-test-toothless
+  file: intern-task-terraform/terraform/tests/replacement.sh
+  find: '^exit "\$failures"$'
+  replace: 'exit 0'
+  tests: "-k t46"
+  expect: 'shipped test still passes'
+  why: The module's own replacement test reports success whatever it finds.
+
+- id: tf-shipped-test-missing
+  file: intern-task-terraform/terraform/tests/replacement.sh
+  delete_file: true
+  tests: "-k t45"
+  expect: 'No test of the no-replacement requirement'
+  why: The stateful test the maintainers ask for is not shipped.
+
 # ----------------------- terraform: variables, outputs --------------------- #
 
 - id: tf-port-typed-twice
@@ -539,8 +554,8 @@
   file: .github/workflows/intern-task-terraform-ci.yml
   find: ' -backend=false'
   replace: ''
-  tests: "-k c04"
-  expect: 'backend-free init'
+  tests: "-k c11"
+  expect: 'init with -backend=false'
   why: init would configure a backend if the module ever declared one.
 
 - id: ci-format-not-checked

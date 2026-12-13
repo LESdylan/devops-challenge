@@ -1,8 +1,10 @@
 import re
+import shutil
 
 import pytest
 
 from lib import docker, manifests as m
+from lib.sh import run
 
 required = pytest.mark.required
 excellence = pytest.mark.excellence
@@ -140,3 +142,13 @@ def test_a13_small_build_context(subject, measure, built):
     if measure:
         count = docker.context_bytes(built().output)
         assert count < 64000, f"Expected under 64 kB transferred to Docker, saw {count} bytes"
+
+
+@pytest.mark.required
+@pytest.mark.static
+def test_a14_schema_valid_as_the_challenge_ci_checks(subject):
+    if not shutil.which("kubeconform"):
+        pytest.skip("kubeconform is not installed (make tools)")
+    assert subject.k8s_dir.is_dir(), f"Expected manifests in {subject.k8s_dir}"
+    result = run(["kubeconform", "-summary", "-strict", str(subject.k8s_dir)])
+    assert result.ok, "kubeconform -strict rejects the manifests, as the challenge's own CI would:\n" + result.output[-1500:]

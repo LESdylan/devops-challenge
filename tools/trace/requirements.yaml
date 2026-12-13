@@ -1,0 +1,163 @@
+# Every demand made of a submission, in the maintainers' words, and the tests
+# that show whether it is met. Sources:
+#   app        intern-task-app/README.md
+#   terraform  intern-task-terraform/README.md
+#   review     omansh-atomity's review of upstream pull request 69, the only
+#              substantive maintainer review among the 166 submissions
+#   history    upstream commit c058e88, which names the planted pipeline faults
+
+- id: A1
+  source: app
+  text: A Dockerfile that builds and runs the app.
+  tests: [a01, a20, a21]
+- id: A2
+  source: app
+  text: k8s/deployment.yaml and k8s/service.yaml that deploy it.
+  tests: [a01, a40]
+- id: A3
+  source: app
+  text: Everything downstream (container port, health probes, Service targetPort) agrees with whatever the app actually binds to at runtime.
+  tests: [a06, a42]
+- id: A4
+  source: app
+  text: Deployment named intern-task-app, pods labeled app=intern-task-app.
+  tests: [a02]
+- id: A5
+  source: app
+  text: A readiness and a liveness probe against /healthz.
+  tests: [a03]
+- id: A6
+  source: app
+  text: Service named intern-task-app, selecting those pods, exposing port 80 and routing it to where the app listens.
+  tests: [a04, a06, a42]
+- id: A7
+  source: app
+  text: imagePullPolicy set appropriately; the image only ever exists locally.
+  tests: [a05, a41]
+- id: A8
+  source: app
+  text: Everything comes up clean on a stock local cluster; no ImagePullBackOff, no failing probes, no manual patching after apply.
+  tests: [a40, a41]
+- id: A9
+  source: app
+  text: The verification steps pass (build, kind load, apply, rollout within 60 s, /healthz is ok, / is hello from intern-task).
+  tests: [a20, a40, a42]
+- id: A10
+  source: app
+  text: Running the app directly works (docker run -p 8080:8080 -e PORT=8080).
+  tests: [a22]
+- id: A11
+  source: app
+  text: CI checks that the Dockerfile builds and the k8s YAML is schema-valid.
+  tests: [a20, a14]
+- id: A12
+  source: app
+  text: Whether the probes would actually catch a real failure or just rubber-stamp whatever is running.
+  tests: [a12, a43]
+- id: A13
+  source: app
+  text: Nice to have; a non-root user in the image.
+  tests: [a08, a23]
+- id: A14
+  source: app
+  text: Nice to have; resource requests and limits.
+  tests: [a10]
+- id: A15
+  source: app
+  text: Nice to have; a multi-stage build.
+  tests: []
+  note: Deliberately not done; nothing is compiled. The PR description says why.
+
+- id: T1
+  source: terraform
+  text: The provider block sets skip_credentials_validation, skip_requesting_account_id and skip_region_validation.
+  tests: [t04]
+- id: T2
+  source: terraform
+  text: A single EC2 instance, bootstrapped entirely via user_data; no provisioner blocks.
+  tests: [t05]
+- id: T3
+  source: terraform
+  text: user_data creates a non-root user with passwordless sudo.
+  tests: [t50, t64]
+- id: T4
+  source: terraform
+  text: user_data installs Docker, then builds and runs the image from intern-task-app's Dockerfile, the real thing, built the same way.
+  tests: [t51, t52, t61]
+- id: T5
+  source: terraform
+  text: As a proper systemd-managed container that survives a reboot.
+  tests: [t53, t63]
+- id: T6
+  source: terraform
+  text: The host's own firewall leaves only the port the app listens on reachable; not disabled, not allow-everything.
+  tests: [t54, t62]
+- id: T7
+  source: terraform
+  text: That port is whatever intern-task-app's Dockerfile says it is, not a free choice.
+  tests: [t32, t56, t22]
+- id: T8
+  source: terraform
+  text: Re-running plan after an unrelated change must not show the instance needing replacement because of user_data.
+  tests: [t40, t41, t42]
+- id: T9
+  source: terraform
+  text: A VPC with a subnet that is actually reachable from the internet, with everything that requires and not only a CIDR block.
+  tests: [t10, t11, t12, t13]
+- id: T10
+  source: terraform
+  text: A security group that only allows SSH from one specific CIDR and the app's port from anywhere. Nothing else.
+  tests: [t20, t22]
+- id: T11
+  source: terraform
+  text: The SSH CIDR is a variable, not hardcoded, and has no default; 0.0.0.0/0 on SSH is a fail.
+  tests: [t21, t23]
+- id: T12
+  source: terraform
+  text: Outputs; the instance's public IP and the app's port.
+  tests: [t30]
+- id: T13
+  source: terraform
+  text: Variables have sensible defaults where one makes sense (the AMI ID).
+  tests: [t31]
+- id: T14
+  source: terraform
+  text: fmt -check, init, validate and plan pass locally with fake credentials.
+  tests: [t01, t02, t03]
+- id: T15
+  source: terraform
+  text: The user_data script does what it claims; installs and enables a service should mean the service would actually be running.
+  tests: [t60, t61, t63]
+- id: T16
+  source: terraform
+  text: The pipeline's actual structural problems are fixed, not merely avoided.
+  tests: [c01, c02, c03, c04]
+
+- id: H1
+  source: history
+  text: Planted fault; wrong working-directory (validate succeeds trivially on an empty or wrong directory).
+  tests: [c02, c03]
+- id: H2
+  source: history
+  text: Planted fault; missing terraform init.
+  tests: [c01, c04]
+
+- id: R1
+  source: review
+  text: app_port changes the mapping, but the image still listens on 8080. Please check with app_port=9090.
+  tests: [t32, t56]
+  note: Here the port is not a variable at all; it follows the Dockerfile. t32 changes the Dockerfile's port and checks that the security group, firewall, container and output all follow.
+- id: R2
+  source: review
+  text: Docker-published ports can bypass UFW's INPUT rules. Please verify that the intended host filtering is enforced.
+  tests: [t55, t62]
+  note: t62 verifies it by observation; a second listener inside a real VM is not reachable from outside.
+- id: R3
+  source: review
+  text: Bootstrap needs internet access. Please ensure the public route and association are ready before launching the instance.
+  tests: [t14]
+- id: R4
+  source: review
+  text: Please add a stateful test for the no-replacement requirement; the initial create plan does not verify it.
+  tests: [t45, t46]
+  note: tests/replacement.sh in the module plans against a state with the real provider. t46 checks that it fails once the protection is removed.

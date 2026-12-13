@@ -2,7 +2,7 @@ name: quality
 
 # Runs on this fork only, on pushes. It is the proof behind the answer, not
 # part of it: every suite, the mutation run that checks the suites, and the
-# scoreboard against other submissions.
+# scoreboard against other submissions, and the requirement trace.
 on:
   push:
     branches-ignore: [main]
@@ -10,7 +10,7 @@ on:
     inputs:
       prs:
         description: Upstream pull requests to grade alongside ours
-        default: "102 93 156 150 166"
+        default: "102 93 156 150 166 69 5"
 
 permissions:
   contents: read
@@ -117,7 +117,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 150
     env:
-      PRS: ${{ inputs.prs || '102 93 156 150 166' }}
+      PRS: ${{ inputs.prs || '102 93 156 150 166 69 5' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
@@ -139,8 +139,11 @@ jobs:
           sudo apt-get install --yes --no-install-recommends \
             qemu-system-x86 qemu-utils cloud-image-utils genisoimage
       - run: make compare PRS="$PRS"
+      # Every README requirement and review point, against the reports of
+      # the run above. Strict: one left unverified fails the job.
+      - run: make trace TRACE=--strict
       - if: always()
-        run: cat .report/scoreboard.md >> "$GITHUB_STEP_SUMMARY"
+        run: cat .report/traceability-ours.md .report/scoreboard.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
@@ -148,4 +151,5 @@ jobs:
           path: |
             .report/scoreboard.md
             .report/scoreboard.json
+            .report/traceability-ours.md
           include-hidden-files: true

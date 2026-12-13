@@ -51,6 +51,7 @@ Static, `intern-task-app/Dockerfile` and `intern-task-app/k8s/*.y*ml`:
 | a11 | excellence | base image pinned by digest (`@sha256:`) |
 | a12 | reviewer   | probes can tell failure apart: liveness has `timeoutSeconds` and `failureThreshold` such that a hung process is restarted in under 60 s; readiness period is not longer than liveness detection |
 | a13 | excellence | a `.dockerignore` exists and the build context sent to the daemon is under 64 kB |
+| a14 | required   | `kubeconform -summary -strict k8s/` accepts the manifests: the one check the challenge's own app CI makes besides building the image |
 
 Image, needs Docker (`docker` marker). The image is built once per session
 as `intern-task-app:<slug>` from the subject's Dockerfile:
@@ -138,6 +139,8 @@ non-null values otherwise); `schema_version` comes from
 | t42 | required   | bootstrap change (edit the copy of `app/app.py`; if `user_data` did not change, append `# probe` to the template files of the module): the instance is not replaced |
 | t43 | excellence | same bootstrap change: nothing new is planned for the instance compared with the control. An in-place `user_data` update stops and starts the instance and cloud-init still never re-runs, so state and reality drift apart silently |
 | t44 | contract   | there is a deliberate way to roll a new bootstrap: changing `bootstrap_revision` plans the instance for replacement |
+| t45 | reviewer   | the module ships its own stateful test of this requirement: a `.tftest.hcl` that applies and then plans again, or a script under `tests/` that plans against a state. Asked for in review: a create-only plan does not verify it |
+| t46 | excellence | that shipped test can fail. It is run as submitted (must pass) and again on a copy where `ignore_changes` no longer covers `user_data` and `user_data_replace_on_change = true` (must fail, by its own verdict: a crash is inconclusive). A mock provider plans every change as an in-place update and can never show a replacement, so a test built on one only has teeth if it asserts on the attributes themselves |
 
 Rendered `user_data` (decoded: base64, gzip, cloud-config `write_files`
 with `b64`/`gz+b64` encodings are all unpacked before analysis):
@@ -169,8 +172,10 @@ app port, port 22 and one decoy port:
 
 ## C. Pipeline (`tests/ci/`)
 
-`.github/workflows/intern-task-terraform-ci.yml`. The behavioural tests
-replay the workflow's `run:` steps, in order, each from its effective
+`.github/workflows/intern-task-terraform-ci.yml`. The maintainers' history
+names the two faults they planted: a wrong working directory and a missing
+`terraform init`. c01-c04 are those, checked by behaviour: the workflow's
+`run:` steps are replayed in order, each from its effective
 `working-directory`, against a copy of the subject tree.
 
 | id  | tier       | asserts |
@@ -178,10 +183,11 @@ replay the workflow's `run:` steps, in order, each from its effective
 | c01 | required   | replayed on the subject as is, every step passes |
 | c02 | required   | it catches broken Terraform: with an invalid `.tf` added to the module (reference to an undeclared resource), the replay fails. The original workflow validates the repo root, which holds no `.tf`, and passes |
 | c03 | required   | it catches unformatted Terraform inside the module |
-| c04 | required   | `terraform init` runs before `validate` and never needs a backend or credentials |
-| c05 | required   | the workflow triggers on changes to itself (`paths` lists the workflow file) |
-| c06 | reviewer   | it triggers on changes to what the module embeds from `intern-task-app/` |
-| c07 | reviewer   | it still only runs `fmt` and `validate`: no `plan`/`apply` step (the maintainers removed `plan` on purpose) |
+| c04 | required   | `terraform init` runs before `validate` |
+| c05 | excellence | the workflow triggers on changes to itself (`paths` lists the workflow file). Not one of the two planted faults: a finding of ours |
+| c06 | excellence | it triggers on changes to what the module embeds from `intern-task-app/` |
+| c07 | contract   | it still only runs `fmt` and `validate`. Our choice, following the maintainers' removal of `plan`; a candidate who plans with their own variables is not wrong |
 | c08 | excellence | least privilege: `permissions` is set and grants nothing beyond `contents: read` |
 | c09 | excellence | third-party actions are pinned to a full commit SHA |
 | c10 | excellence | `actionlint` reports nothing (skipped when not installed) |
+| c11 | excellence | `init` uses `-backend=false`, so CI never reaches for a backend or its credentials |

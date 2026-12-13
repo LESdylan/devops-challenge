@@ -56,7 +56,6 @@ def test_c04_initializes_before_validation(workflow):
     for step in wf.run_steps(workflow()):
         for command in wf.commands(step.script):
             if command[0] == "init":
-                assert "-backend=false" in command, f"{step.name}: expected backend-free init, saw {command}"
                 initialized.add(step.job)
             if command[0] == "validate":
                 assert step.job in initialized, f"{step.name}: validate needs an earlier init in job {step.job}"
@@ -64,19 +63,20 @@ def test_c04_initializes_before_validation(workflow):
     assert validated, "Expected terraform validate after init, found no validate command"
 
 
-@pytest.mark.required
+@pytest.mark.excellence
 @pytest.mark.static
 def test_c05_workflow_triggers_itself(subject, workflow):
     wf.assert_triggers(workflow(), [subject.tf_workflow.relative_to(subject.root).as_posix()])
 
 
-@pytest.mark.reviewer
+@pytest.mark.excellence
 @pytest.mark.static
 def test_c06_app_changes_trigger_ci(subject, workflow):
     wf.assert_triggers(workflow(), wf.app_inputs(subject.tf_dir))
 
 
-@pytest.mark.reviewer
+@pytest.mark.contract
+@pytest.mark.excellence
 @pytest.mark.static
 def test_c07_only_checks_format_and_validity(workflow):
     commands = {cmd[0] for step in wf.run_steps(workflow()) for cmd in wf.commands(step.script)}
@@ -127,3 +127,11 @@ def test_original_workflow_accepts_broken_module(workspace, subject):
     (module / "invalid.tf").write_text(INVALID)
     records = wf.replay(Path(__file__).with_name("original.yml"), tree)
     assert all(step.returncode == 0 for step in records), f"Broken upstream control changed: {records}"
+
+
+@pytest.mark.excellence
+@pytest.mark.static
+def test_c11_init_needs_no_backend(workflow):
+    inits = [cmd for step in wf.run_steps(workflow()) for cmd in wf.commands(step.script) if cmd[0] == "init"]
+    assert inits and all("-backend=false" in cmd for cmd in inits), (
+        f"Expected init with -backend=false, so CI never reaches for a backend or its credentials. Saw {inits}")

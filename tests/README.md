@@ -11,8 +11,10 @@ make cluster     a real kind cluster: rollout, Service, a frozen process
 make terraform   real provider, fake credentials; plan graph, user_data, seeded state
 make vm          boots the rendered user_data in Ubuntu under QEMU (Linux + KVM)
 make             all of the above except vm
-make mutate      breaks the solution 71 ways; each test must notice, for the stated reason
+make mutate      breaks the solution 73 ways; each test must notice, for the stated reason
 make compare     grades upstream pull requests with the same suite (PRS="102 93")
+make trace       every README requirement and review point, against the reports
+make fixture     regenerates the state file the module's own replacement test uses
 make clean       reports, containers and clusters the tests left
 make fclean      also the tool cache and the virtualenv
 ```
@@ -26,12 +28,17 @@ make fclean      also the tool cache and the virtualenv
 | `app/`, `terraform/`, `ci/` | The suites, one per deliverable |
 | `../tools/mutate/` | Mutation runner and `mutants.yaml` |
 | `../tools/compare/` | Fetches other submissions, runs the suite, writes the scoreboard |
+| `../tools/trace/` | `requirements.yaml`: each demand in the maintainers' words, and the tests that verify it |
+| `../tools/fixture/` | Builds the seeded state shipped with the module |
 
 ## Three tiers
 
-- **required**: the README states it.
-- **reviewer**: a maintainer asked for it in a review, or the README hints at it.
-- **excellence**: beyond the brief.
+- **required**: a README states it, or the maintainers' history names it as a
+  planted fault.
+- **reviewer**: a maintainer asked for it in a review, or a README asks whether
+  it holds.
+- **excellence**: beyond the brief. These are our opinions of what is better;
+  a submission that fails one has not broken a rule.
 
 A test marked `contract` pins a design choice of ours and is skipped for
 anyone else.
