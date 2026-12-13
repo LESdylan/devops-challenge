@@ -8,6 +8,7 @@
 #    make compare    grade other submissions with the same tests               #
 #    make trace      every requirement and review point, against the reports   #
 #    make assess     the challenge's own two workflows, step by step (Linux)   #
+#    make field      the challenge's checks on every submission (CI only)      #
 #                                                                              #
 # **************************************************************************** #
 
@@ -87,6 +88,10 @@ report: $(VENV)
 assess: $(VENV)
 	$(PYTHON) tools/assess/run.py $(SUBJECT_ROOT)
 
+# The same checks on every upstream submission. Deletes images as it goes: CI only.
+field: $(VENV) $(BIN_DIR)/kubeconform
+	$(PYTHON) tools/assess/field.py run $(FIELD)
+
 # Every demand of the READMEs and of the maintainers' review, against the reports.
 trace: $(VENV)
 	$(PYTHON) tools/trace/matrix.py --subject $(SLUG) $(TRACE)
@@ -136,4 +141,4 @@ fclean: clean
 re: fclean all
 
 .PHONY: all test fast static selftest image cluster terraform vm mutate compare \
-        report assess trace fixture tools clean fclean re
+        report assess field trace fixture tools clean fclean re
