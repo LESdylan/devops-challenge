@@ -12,7 +12,7 @@ from report import ROOT, write
 
 
 CACHE = ROOT / ".cache"
-SUITES = ("static", "image", "cluster", "terraform")
+SUITES = ("static", "image", "cluster", "terraform", "vm")
 
 
 def materialize(archive, dest):

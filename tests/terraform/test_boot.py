@@ -4,6 +4,7 @@ Reading a bootstrap script proves little. Here the exact bytes EC2 would hand
 to cloud-init run on the release the module targets, and the checks are made
 the way a client or an attacker would make them: over the network.
 """
+import re
 import uuid
 
 import pytest
@@ -19,6 +20,9 @@ def observation(request, subject, metrics):
     if reason:
         pytest.skip(reason)
     key, value = graph.payload(request.getfixturevalue("plan"))
+    script = request.getfixturevalue("user_data").executable
+    if re.search(r"\b(dnf|yum)\s+install\b", script) and not re.search(r"\bapt(-get)?\s+install\b", script):
+        pytest.skip("The bootstrap targets an RPM distribution; the test VM is Ubuntu")
     directory = request.getfixturevalue("workspace") / "vm"
     directory.mkdir()
     seen = vm.Observation()

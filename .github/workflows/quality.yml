@@ -115,7 +115,7 @@ jobs:
   compare:
     name: scoreboard
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 150
     env:
       PRS: ${{ inputs.prs || '102 93 156 150 166' }}
     steps:
@@ -127,6 +127,17 @@ jobs:
       # the runner on purpose: the harness then plans their modules in a
       # container, as it builds their Dockerfiles, and the job token can only
       # read this repository.
+      - name: Let the runner user open /dev/kvm
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install QEMU
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends \
+            qemu-system-x86 qemu-utils cloud-image-utils genisoimage
       - run: make compare PRS="$PRS"
       - if: always()
         run: cat .report/scoreboard.md >> "$GITHUB_STEP_SUMMARY"
