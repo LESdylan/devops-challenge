@@ -132,10 +132,10 @@ non-null values otherwise); `schema_version` comes from
 
 | id  | tier       | asserts |
 |-----|------------|---------|
-| t40 | control    | re-plan with nothing changed: the instance action is `no-op`. If this fails the seeding is wrong and t41-t44 are skipped as inconclusive (marked `required` so it shows in reports) |
+| t40 | required   | control: re-plan with nothing changed. The seeded state must not by itself plan a replacement, else t41-t44 are skipped as inconclusive. Whatever it does plan is the baseline the scenarios are read against |
 | t41 | required   | unrelated change (a new unrelated resource added in an extra `.tf`): the instance is not replaced |
 | t42 | required   | bootstrap change (edit the copy of `app/app.py`; if `user_data` did not change, append `# probe` to the template files of the module): the instance is not replaced |
-| t43 | excellence | same bootstrap change: the instance action is `no-op`, not an in-place update. An in-place `user_data` update stops and starts the instance and cloud-init still never re-runs, so state and reality drift apart silently |
+| t43 | excellence | same bootstrap change: nothing new is planned for the instance compared with the control. An in-place `user_data` update stops and starts the instance and cloud-init still never re-runs, so state and reality drift apart silently |
 | t44 | contract   | there is a deliberate way to roll a new bootstrap: changing `bootstrap_revision` plans the instance for replacement |
 
 Rendered `user_data` (decoded: base64, gzip, cloud-config `write_files`

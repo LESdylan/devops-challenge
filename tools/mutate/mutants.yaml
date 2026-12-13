@@ -1,0 +1,17 @@
+- id: remove-service
+  file: intern-task-app/k8s/service.yaml
+  delete_file: true
+  tests: "-k a01"
+  why: The required Service manifest is missing.
+- id: remove-readiness
+  file: intern-task-app/k8s/deployment.yaml
+  find: '^(\s*)readinessProbe:'
+  replace: '\1unusedProbe:'
+  tests: "-k a03"
+  why: The app container has no readiness probe.
+- id: wrong-service-port
+  file: intern-task-app/k8s/service.yaml
+  find: '^(\s*(?:-\s+)?port:\s*)80\b'
+  replace: '\g<1>81'
+  tests: "-k a04"
+  why: Clients cannot use the required Service port 80.
