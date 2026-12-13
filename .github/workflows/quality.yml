@@ -167,8 +167,13 @@ jobs:
       # Every README requirement and review point, against the reports of
       # the run above. Strict: one left unverified fails the job.
       - run: make trace TRACE=--strict
-      - if: always()
-        run: cat .report/traceability-ours.md .report/scoreboard.md >> "$GITHUB_STEP_SUMMARY"
+      # Not after a cancellation: there is no scoreboard to show, and a
+      # failure here would read as the scoreboard's own.
+      - if: ${{ !cancelled() }}
+        run: |
+          for report in .report/traceability-ours.md .report/scoreboard.md; do
+            if [ -f "$report" ]; then cat "$report"; else echo "$report was not written"; fi
+          done >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
