@@ -16,9 +16,9 @@ NAME        := devops-challenge
 
 SUBJECT_ROOT ?= $(CURDIR)
 SUBJECT_NAME ?= ours
-# The five strongest by a first pass over all 166, the one a maintainer
+# The six strongest by a static pass over all 166, the one a maintainer
 # reviewed (69) and the one a maintainer approved (5).
-PRS          ?= 102 93 156 150 166 69 5
+PRS          ?= 102 124 93 156 150 166 69 5
 UPSTREAM     := https://github.com/atomityhq/devops-challenge.git
 
 KIND_VERSION        := v0.33.0
