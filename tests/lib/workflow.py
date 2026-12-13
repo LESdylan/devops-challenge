@@ -120,7 +120,9 @@ def container_run(tree, script, cached):
     cache = CACHE_DIR / "terraform-plugins"
     cache.mkdir(parents=True, exist_ok=True)
     cmd = ["docker", "run", "--rm", "--name", name, "--entrypoint", "sh",
-           "--label", "itt.owner=tests", "-v", f"{tree.resolve()}:/w", "-v", f"{cache.resolve()}:/plugins"]
+           "--label", "itt.owner=tests", "-v", f"{tree.resolve()}:/w", "-v", f"{cache.resolve()}:/plugins",
+           # As the caller, not root: on Linux the files it writes must stay removable.
+           "--user", f"{os.getuid()}:{os.getgid()}", "-e", "HOME=/tmp"]
     if cached:
         cmd.extend(["-e", "TF_PLUGIN_CACHE_DIR=/plugins", "-e", "TF_PLUGIN_CACHE_MAY_BREAK_DEPENDENCY_LOCK_FILE=1"])
     if os.environ.get("TF_PLATFORM"):
