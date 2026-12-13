@@ -173,7 +173,7 @@ attribute is the provider's, and it has changed before.
 
 How I checked it without an AWS account: a from-scratch plan cannot show what
 happens to an *existing* instance. The module ships the state an apply would
-have left (`tests/fixtures/applied.tfstate.json`) and a script that plans
+have left (`tests/fixtures/applied-state.json`) and a script that plans
 against it with the real provider:
 
 ```

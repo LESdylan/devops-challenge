@@ -191,3 +191,9 @@ names the two faults they planted: a wrong working directory and a missing
 | c09 | excellence | third-party actions are pinned to a full commit SHA |
 | c10 | excellence | `actionlint` reports nothing (skipped when not installed) |
 | c11 | excellence | `init` uses `-backend=false`, so CI never reaches for a backend or its credentials |
+
+## D. Delivery (`tests/ci/test_delivery.py`)
+
+| id  | tier       | asserts |
+|-----|------------|---------|
+| d01 | contract   | nothing under the deliverable paths is untracked, ignored or uncommitted. The suites read the working tree; a fixture that an ignore rule silently kept out of git passed every test here and was missing from the first push |

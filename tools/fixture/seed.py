@@ -16,7 +16,7 @@ from lib import terraform as tf  # noqa: E402
 from lib.seed_state import seed  # noqa: E402
 from lib.subject import Subject  # noqa: E402
 
-TARGET = ROOT / tf.MODULE / "tests/fixtures/applied.tfstate.json"
+TARGET = ROOT / tf.MODULE / "tests/fixtures/applied-state.json"
 VARIABLES = {"ssh_cidr": "203.0.113.7/32"}
 
 

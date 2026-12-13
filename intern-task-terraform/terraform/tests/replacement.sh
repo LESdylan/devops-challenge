@@ -2,7 +2,7 @@
 # What does a change do to an instance that already exists?
 #
 # A from-scratch plan cannot say, and there is no AWS account to apply to. So
-# this starts from tests/fixtures/applied.tfstate.json, the state an apply of
+# this starts from tests/fixtures/applied-state.json, the state an apply of
 # this module would have left, and plans against it with the real provider.
 # -refresh=false keeps Terraform from asking AWS about resources that exist
 # only in that file.
@@ -25,7 +25,7 @@ cp -R "$repo/intern-task-app" "$work/intern-task-app"
 cp -R "$module" "$work/intern-task-terraform/terraform"
 cd "$work/intern-task-terraform/terraform"
 rm -rf .terraform terraform.tfstate terraform.tfstate.backup
-cp tests/fixtures/applied.tfstate.json terraform.tfstate
+cp tests/fixtures/applied-state.json terraform.tfstate
 
 export AWS_ACCESS_KEY_ID=fake AWS_SECRET_ACCESS_KEY=fake AWS_DEFAULT_REGION=us-east-1
 terraform init -backend=false -input=false >/dev/null
