@@ -18,8 +18,8 @@ SUBJECT_NAME ?= ours
 PRS          ?= 102 93 156 150 166
 UPSTREAM     := https://github.com/atomityhq/devops-challenge.git
 
-KIND_VERSION        := v0.33.0
-KUBECONFORM_VERSION := v0.8.0
+KIND_VERSION       := v0.33.0
+ACTIONLINT_VERSION := 1.7.12
 export TF_VERSION   ?= 1.12.0
 
 CACHE_DIR   := $(CURDIR)/.cache
@@ -46,7 +46,7 @@ test: static image cluster terraform
 
 fast: static
 
-static: $(VENV)
+static: $(VENV) $(BIN_DIR)/actionlint
 	$(PYTEST) -m static $(call JUNIT,static)
 
 image: $(VENV)
@@ -66,6 +66,9 @@ vm: $(VENV)
 mutate: $(VENV)
 	$(PYTHON) tools/mutate/run.py $(MUTANTS)
 
+# Everyone is graded on the platform the challenge's own CI uses. It matters:
+# a lock file with hashes for one platform passes there and fails elsewhere.
+compare: export TF_PLATFORM ?= linux/amd64
 compare: $(VENV) $(BIN_DIR)/kind
 	$(PYTHON) tools/compare/run.py --upstream $(UPSTREAM) $(PRS)
 
@@ -74,7 +77,7 @@ report: $(VENV)
 
 # ---------------------------------- tooling --------------------------------- #
 
-tools: $(VENV) $(BIN_DIR)/kind $(BIN_DIR)/kubeconform
+tools: $(VENV) $(BIN_DIR)/kind $(BIN_DIR)/actionlint
 
 $(VENV): tests/requirements.txt
 	python3 -m venv $(VENV)
@@ -87,10 +90,10 @@ $(BIN_DIR)/kind:
 	curl -fsSL -o $@ https://kind.sigs.k8s.io/dl/$(KIND_VERSION)/kind-$(OS)-$(ARCH)
 	@chmod +x $@
 
-$(BIN_DIR)/kubeconform:
+$(BIN_DIR)/actionlint:
 	@mkdir -p $(BIN_DIR)
-	curl -fsSL https://github.com/yannh/kubeconform/releases/download/$(KUBECONFORM_VERSION)/kubeconform-$(OS)-$(ARCH).tar.gz \
-		| tar -xz -C $(BIN_DIR) kubeconform
+	curl -fsSL https://github.com/rhysd/actionlint/releases/download/v$(ACTIONLINT_VERSION)/actionlint_$(ACTIONLINT_VERSION)_$(OS)_$(ARCH).tar.gz \
+		| tar -xz -C $(BIN_DIR) actionlint
 
 # --------------------------------- cleaning --------------------------------- #
 

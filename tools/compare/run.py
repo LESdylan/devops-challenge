@@ -42,8 +42,8 @@ def checkout(number, upstream):
         return dest
     bare = CACHE / "upstream.git"
     git = ["git", "--git-dir", str(bare)]
-    if not bare.is_dir() or subprocess.check_output([*git, "rev-parse", "--is-bare-repository"]).strip() != b"true":
-        raise ValueError(f"Expected an existing bare repository at {bare}")
+    if not bare.is_dir():
+        subprocess.run(["git", "init", "--quiet", "--bare", str(bare)], check=True)
     subprocess.run([*git, "fetch", "--depth", "1", "--", upstream, f"pull/{number}/head"], check=True)
     dest.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=dest.parent) as temp:
@@ -59,11 +59,9 @@ def checkout(number, upstream):
 
 
 def grade(suites, name, tree):
-    codes = []
+    """Failing tests are the result being measured, so make's exit code is not an error here."""
     for suite in suites:
-        proc = subprocess.run(["make", suite, f"SUBJECT_ROOT={tree}", f"SUBJECT_NAME={name}"], cwd=ROOT)
-        codes.append(proc.returncode)
-    return any(codes)
+        subprocess.run(["make", suite, f"SUBJECT_ROOT={tree}", f"SUBJECT_NAME={name}"], cwd=ROOT)
 
 
 def main():
@@ -75,15 +73,18 @@ def main():
     suites = args.suites.split(",")
     if set(suites) - set(SUITES) or min(args.prs) < 1:
         parser.error("Expected known suites and positive PR numbers")
-    failed = grade(suites, "ours", ROOT)
+    grade(suites, "ours", ROOT)
+    broken = False
     for number in dict.fromkeys(args.prs):
         try:
-            failed |= grade(suites, f"pr-{number}", checkout(number, args.upstream))
+            grade(suites, f"pr-{number}", checkout(number, args.upstream))
         except (ValueError, OSError, subprocess.SubprocessError, tarfile.TarError) as exc:
             print(f"pr-{number}: {exc}", file=sys.stderr)
-            failed = True
-    write()
-    return int(failed)
+            broken = True
+    behind = write()["behind"]
+    for test, subjects in behind.items():
+        print(f"behind on {test}: passed by {', '.join(subjects)}", file=sys.stderr)
+    return int(broken or bool(behind))
 
 
 if __name__ == "__main__":

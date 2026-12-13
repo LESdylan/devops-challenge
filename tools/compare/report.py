@@ -65,7 +65,11 @@ def table(headers, rows):
 
 def metric(row, key):
     value = row["metrics"].get(key)
-    return "—" if value is None else f"{value['value']} {value.get('unit', '')}".strip()
+    if value is None:
+        return "—"
+    number = value["value"]
+    shown = f"{number:.2f}" if isinstance(number, float) else str(number)
+    return f"{shown} {value.get('unit', '')}".strip()
 
 
 def markdown(board):
@@ -89,6 +93,7 @@ def write(report_dir=ROOT / ".report", spec=ROOT / "tests/SPEC.md"):
     board = scoreboard(report_dir, spec)
     (report_dir / "scoreboard.json").write_text(json.dumps(board, indent=2) + "\n")
     (report_dir / "scoreboard.md").write_text(markdown(board))
+    return board
 
 
 if __name__ == "__main__":

@@ -1,17 +1,512 @@
-- id: remove-service
+# Each entry breaks the solution in one realistic way. The named tests must
+# notice. A mutant that survives means a test is weaker than it looks.
+#
+#   find     regex (MULTILINE) that must match exactly once in `file`
+#   replace  re.sub template; \n is a newline, \1 a group
+#   tests    pytest -k expression: the tests expected to fail
+
+# ------------------------------- app: image -------------------------------- #
+
+- id: image-no-init
+  file: intern-task-app/Dockerfile
+  find: '^ENTRYPOINT \["/sbin/tini", "--"\]\n'
+  replace: ''
+  tests: "-k a25 or a26"
+  why: Python runs as PID 1, so SIGTERM is ignored and orphans are never reaped.
+
+- id: image-runs-as-root
+  file: intern-task-app/Dockerfile
+  find: '^USER 10001:10001\n'
+  replace: ''
+  tests: "-k a08 or a23"
+  why: The container process is root.
+
+- id: image-named-user
+  file: intern-task-app/Dockerfile
+  find: '^USER 10001:10001$'
+  replace: 'USER nobody'
+  tests: "-k a08"
+  why: A user name, which runAsNonRoot cannot verify.
+
+- id: image-floating-base
+  file: intern-task-app/Dockerfile
+  find: '@sha256:[0-9a-f]{64}'
+  replace: ''
+  tests: "-k a11"
+  why: The base image is a moving tag.
+
+- id: image-cache-buster
+  file: intern-task-app/Dockerfile
+  find: '^RUN apk add'
+  replace: 'COPY app/app.py /tmp/app.py\nRUN apk add'
+  tests: "-k a27"
+  why: Source is copied before the package install, so every edit reinstalls packages.
+
+- id: image-no-dockerignore
+  file: intern-task-app/.dockerignore
+  delete_file: true
+  tests: "-k a13"
+  why: The whole directory is sent as build context.
+
+# ----------------------------- app: manifests ------------------------------ #
+
+- id: deploy-pull-always
+  file: intern-task-app/k8s/deployment.yaml
+  find: 'imagePullPolicy: Never'
+  replace: 'imagePullPolicy: Always'
+  tests: "-k a05"
+  why: The kubelet asks a registry for an image that only exists locally.
+
+- id: deploy-pull-if-not-present
+  file: intern-task-app/k8s/deployment.yaml
+  find: 'imagePullPolicy: Never'
+  replace: 'imagePullPolicy: IfNotPresent'
+  tests: "-k a07"
+  why: A missing image falls back to a registry that does not have it.
+
+- id: deploy-no-readiness
+  file: intern-task-app/k8s/deployment.yaml
+  find: '^(\s*)readinessProbe:'
+  replace: '\1lifecycleNote:'
+  tests: "-k a03"
+  why: No readiness probe.
+
+- id: deploy-no-liveness
+  file: intern-task-app/k8s/deployment.yaml
+  find: '^(\s*)livenessProbe:'
+  replace: '\1lifecycleNote:'
+  tests: "-k a03"
+  why: No liveness probe.
+
+- id: deploy-liveness-rubber-stamp
+  file: intern-task-app/k8s/deployment.yaml
+  find: '(livenessProbe:\n\s+httpGet:\n\s+path: )/healthz'
+  replace: '\1/'
+  tests: "-k a03"
+  why: Liveness probes the home page instead of the health endpoint.
+
+- id: deploy-lazy-liveness
+  file: intern-task-app/k8s/deployment.yaml
+  find: 'failureThreshold: 3'
+  replace: 'failureThreshold: 30'
+  tests: "-k a12"
+  why: A hung process is only restarted after five minutes.
+
+- id: deploy-wrong-container-port
+  file: intern-task-app/k8s/deployment.yaml
+  find: 'containerPort: 8080'
+  replace: 'containerPort: 8081'
+  tests: "-k a06"
+  why: Probes and Service point at a port nothing listens on.
+
+- id: deploy-wrong-env-port
+  file: intern-task-app/k8s/deployment.yaml
+  find: 'value: "8080"'
+  replace: 'value: "9090"'
+  tests: "-k a06"
+  why: The app is told to listen on a port the manifests do not use.
+
+- id: deploy-label-mismatch
+  file: intern-task-app/k8s/deployment.yaml
+  find: '(template:\n\s+metadata:\n\s+labels:\n\s+app: )intern-task-app'
+  replace: '\1something-else'
+  tests: "-k a02"
+  why: Pods do not carry the required label.
+
+- id: deploy-wrong-name
+  file: intern-task-app/k8s/deployment.yaml
+  find: '^  name: intern-task-app$'
+  replace: '  name: app'
+  tests: "-k a02"
+  why: The Deployment is not named as required.
+
+- id: deploy-privilege-escalation
+  file: intern-task-app/k8s/deployment.yaml
+  find: 'allowPrivilegeEscalation: false'
+  replace: 'allowPrivilegeEscalation: true'
+  tests: "-k a09"
+  why: The container may gain privileges.
+
+- id: deploy-writable-root
+  file: intern-task-app/k8s/deployment.yaml
+  find: 'readOnlyRootFilesystem: true'
+  replace: 'readOnlyRootFilesystem: false'
+  tests: "-k a09"
+  why: The root filesystem is writable.
+
+- id: deploy-no-limits
+  file: intern-task-app/k8s/deployment.yaml
+  find: '\n\s+limits:\n\s+cpu: 250m\n\s+memory: 64Mi'
+  replace: ''
+  tests: "-k a10"
+  why: Nothing bounds the container's memory or cpu.
+
+- id: service-missing
   file: intern-task-app/k8s/service.yaml
   delete_file: true
   tests: "-k a01"
-  why: The required Service manifest is missing.
-- id: remove-readiness
-  file: intern-task-app/k8s/deployment.yaml
-  find: '^(\s*)readinessProbe:'
-  replace: '\1unusedProbe:'
-  tests: "-k a03"
-  why: The app container has no readiness probe.
-- id: wrong-service-port
+  why: No Service manifest.
+
+- id: service-wrong-port
   file: intern-task-app/k8s/service.yaml
-  find: '^(\s*(?:-\s+)?port:\s*)80\b'
-  replace: '\g<1>81'
+  find: 'port: 80$'
+  replace: 'port: 81'
   tests: "-k a04"
-  why: Clients cannot use the required Service port 80.
+  why: The Service does not expose port 80.
+
+- id: service-wrong-target
+  file: intern-task-app/k8s/service.yaml
+  find: 'targetPort: http'
+  replace: 'targetPort: 5000'
+  tests: "-k a06"
+  why: The Service routes to the app's unused default port.
+
+- id: service-wrong-selector
+  file: intern-task-app/k8s/service.yaml
+  find: '(selector:\n\s+app: )intern-task-app'
+  replace: '\1something-else'
+  tests: "-k a04"
+  why: The Service selects no pod.
+
+# ------------------------- app: seen in a live cluster --------------------- #
+
+- id: live-pull-always
+  file: intern-task-app/k8s/deployment.yaml
+  find: 'imagePullPolicy: Never'
+  replace: 'imagePullPolicy: Always'
+  tests: "-k a40 or a41"
+  why: Pods sit in ImagePullBackOff and the rollout never completes.
+
+- id: live-no-liveness
+  file: intern-task-app/k8s/deployment.yaml
+  find: '^(\s*)livenessProbe:'
+  replace: '\1lifecycleNote:'
+  tests: "-k a43"
+  why: A frozen process is never restarted.
+
+- id: live-no-init
+  file: intern-task-app/Dockerfile
+  find: '^ENTRYPOINT \["/sbin/tini", "--"\]\n'
+  replace: ''
+  tests: "-k a44"
+  why: Deleting a pod waits out the whole grace period.
+
+# --------------------------- terraform: network ---------------------------- #
+
+- id: tf-no-default-route
+  file: intern-task-terraform/terraform/network.tf
+  find: 'destination_cidr_block = "0\.0\.0\.0/0"'
+  replace: 'destination_cidr_block = "10.99.0.0/16"'
+  tests: "-k t11"
+  why: The subnet has a gateway but no route to the internet.
+
+- id: tf-no-public-address
+  file: intern-task-terraform/terraform/compute.tf
+  find: 'associate_public_ip_address = true'
+  replace: 'associate_public_ip_address = false'
+  tests: "-k t13"
+  why: The instance has no public address.
+
+- id: tf-boot-before-route
+  file: intern-task-terraform/terraform/compute.tf
+  find: '  depends_on = \[\n    aws_route\.internet,\n    aws_route_table_association\.public,\n  \]\n'
+  replace: ''
+  tests: "-k t14"
+  why: The instance may boot, and run cloud-init, before it has internet.
+
+# ------------------------ terraform: security group ------------------------ #
+
+- id: tf-ssh-open-to-world
+  file: intern-task-terraform/terraform/security.tf
+  find: 'cidr_ipv4         = var\.ssh_cidr'
+  replace: 'cidr_ipv4         = "0.0.0.0/0"'
+  tests: "-k t21"
+  why: SSH is open to the whole internet.
+
+- id: tf-ssh-default-cidr
+  file: intern-task-terraform/terraform/variables.tf
+  find: '(variable "ssh_cidr" \{\n)'
+  replace: '\1  default = "10.0.0.0/8"\n'
+  tests: "-k t21"
+  why: The SSH source has a default that is nobody's address.
+
+- id: tf-world-cidr-accepted
+  file: intern-task-terraform/terraform/variables.tf
+  find: '  validation \{\n    condition     = !endswith\(var\.ssh_cidr, "/0"\)\n    error_message = "[^"]*"\n  \}\n'
+  replace: ''
+  tests: "-k t23"
+  why: ssh_cidr = 0.0.0.0/0 is accepted.
+
+- id: tf-garbage-cidr-accepted
+  file: intern-task-terraform/terraform/variables.tf
+  find: '  validation \{\n    condition     = can\(cidrnetmask\(var\.ssh_cidr\)\)\n    error_message = "[^"]*"\n  \}\n'
+  replace: ''
+  tests: "-k t24"
+  why: A malformed ssh_cidr reaches the provider instead of being refused.
+
+- id: tf-extra-ingress
+  file: intern-task-terraform/terraform/security.tf
+  find: '^# The bootstrap downloads packages'
+  replace: 'resource "aws_vpc_security_group_ingress_rule" "extra" {\n  security_group_id = aws_security_group.app.id\n  cidr_ipv4         = "0.0.0.0/0"\n  ip_protocol       = "tcp"\n  from_port         = 443\n  to_port           = 443\n}\n\n# The bootstrap downloads packages'
+  tests: "-k t20"
+  why: A third inbound port is open.
+
+- id: tf-app-port-range
+  file: intern-task-terraform/terraform/security.tf
+  find: 'to_port           = local\.app_port'
+  replace: 'to_port           = local.app_port + 100'
+  tests: "-k t20 or t22"
+  why: The app rule opens a hundred ports instead of one.
+
+# ------------------------- terraform: instance ----------------------------- #
+
+- id: tf-userdata-change-restarts
+  file: intern-task-terraform/terraform/compute.tf
+  find: '    ignore_changes = \[user_data\]\n'
+  replace: ''
+  tests: "-k t43"
+  why: A bootstrap edit plans a stop/start of the running instance that changes nothing on it.
+
+- id: tf-userdata-change-replaces
+  file: intern-task-terraform/terraform/compute.tf
+  find: '(  user_data                   = local\.user_data\n)([\s\S]*?)    ignore_changes = \[user_data\]\n'
+  replace: '\1  user_data_replace_on_change = true\n\2'
+  tests: "-k t42"
+  why: A bootstrap edit destroys and recreates the instance.
+
+- id: tf-no-rollout-path
+  file: intern-task-terraform/terraform/compute.tf
+  find: '    replace_triggered_by = \[terraform_data\.bootstrap_revision\]\n'
+  replace: ''
+  tests: "-k t44"
+  why: There is no way left to roll out a new bootstrap.
+
+- id: tf-provisioner
+  file: intern-task-terraform/terraform/compute.tf
+  find: '(  user_data                   = local\.user_data\n)'
+  replace: '\1\n  provisioner "local-exec" {\n    command = "true"\n  }\n'
+  tests: "-k t05"
+  why: A provisioner block, which the brief forbids.
+
+- id: tf-imdsv1
+  file: intern-task-terraform/terraform/compute.tf
+  find: 'http_tokens                 = "required"'
+  replace: 'http_tokens                 = "optional"'
+  tests: "-k t33"
+  why: The metadata service accepts unauthenticated requests.
+
+- id: tf-unencrypted-disk
+  file: intern-task-terraform/terraform/compute.tf
+  find: 'encrypted   = true'
+  replace: 'encrypted   = false'
+  tests: "-k t33"
+  why: The root volume is not encrypted.
+
+# ----------------------- terraform: variables, outputs --------------------- #
+
+- id: tf-port-typed-twice
+  file: intern-task-terraform/terraform/locals.tf
+  find: 'app_port = tonumber\(regex\(.*\)\[0\]\)'
+  replace: 'app_port = 8080'
+  tests: "-k t32"
+  why: The port is hardcoded and drifts as soon as the Dockerfile changes.
+
+- id: tf-wrong-port-output
+  file: intern-task-terraform/terraform/outputs.tf
+  find: 'value       = local\.app_port'
+  replace: 'value       = local.app_port + 1'
+  tests: "-k t30"
+  why: The output reports a port the app does not use.
+
+- id: tf-no-ip-output
+  file: intern-task-terraform/terraform/outputs.tf
+  find: 'value       = aws_instance\.app\.public_ip'
+  replace: 'value       = aws_instance.app.private_ip'
+  tests: "-k t30"
+  why: The output is the private address.
+
+- id: tf-ami-required
+  file: intern-task-terraform/terraform/variables.tf
+  find: '  default     = "ami-0e86e20dae9224db8"\n'
+  replace: ''
+  tests: "-k t31"
+  why: The AMI has no default although any plausible one would do.
+
+- id: tf-no-skip-flags
+  file: intern-task-terraform/terraform/providers.tf
+  find: '  skip_region_validation      = true\n'
+  replace: ''
+  tests: "-k t04"
+  why: One of the three required provider arguments is missing.
+
+- id: tf-unpinned-provider
+  file: intern-task-terraform/terraform/versions.tf
+  find: '      version = "~> 6\.0"\n'
+  replace: ''
+  tests: "-k t34"
+  why: Any provider major may be selected, and with it another user_data behaviour.
+
+- id: tf-unformatted
+  file: intern-task-terraform/terraform/outputs.tf
+  find: '  description = "Public IPv4 address of the instance\."'
+  replace: 'description="Public IPv4 address of the instance."'
+  tests: "-k t01"
+  why: The module is not formatted.
+
+# -------------------------- terraform: bootstrap --------------------------- #
+
+- id: boot-sudo-asks-password
+  file: intern-task-terraform/terraform/templates/cloud-init.yaml.tftpl
+  find: 'NOPASSWD:ALL'
+  replace: 'ALL'
+  tests: "-k t50"
+  why: sudo asks for a password the user does not have.
+
+- id: boot-no-docker
+  file: intern-task-terraform/terraform/templates/cloud-init.yaml.tftpl
+  find: '  - docker\.io\n'
+  replace: ''
+  tests: "-k t51"
+  why: Docker is never installed.
+
+- id: boot-no-build
+  file: intern-task-terraform/terraform/templates/cloud-init.yaml.tftpl
+  find: '    docker build --tag intern-task-app:local /opt/intern-task-app\n'
+  replace: ''
+  tests: "-k t52"
+  why: The image is never built.
+
+- id: boot-foreign-dockerfile
+  file: intern-task-terraform/terraform/locals.tf
+  find: 'dockerfile_b64 = base64encode\(local\.dockerfile\)'
+  replace: 'dockerfile_b64 = base64encode("FROM nginx:alpine\\n")'
+  tests: "-k t52"
+  why: The instance builds something other than the app's Dockerfile.
+
+- id: boot-stand-in-service
+  file: intern-task-terraform/terraform/templates/cloud-init.yaml.tftpl
+  find: '--env PORT=\$\{app_port\} intern-task-app:local'
+  replace: '--env PORT=${app_port} nginx:alpine'
+  tests: "-k t52 or t53"
+  why: The unit runs a generic web server, not the image it built.
+
+- id: boot-not-enabled
+  file: intern-task-terraform/terraform/templates/cloud-init.yaml.tftpl
+  find: 'systemctl enable --now intern-task-app\.service'
+  replace: 'systemctl start intern-task-app.service'
+  tests: "-k t53"
+  why: The service runs now but is gone after a reboot.
+
+- id: boot-no-restart
+  file: intern-task-terraform/terraform/templates/cloud-init.yaml.tftpl
+  find: '      Restart=always\n      RestartSec=5\n'
+  replace: ''
+  tests: "-k t53"
+  why: A crashed container stays down.
+
+- id: boot-firewall-off
+  file: intern-task-terraform/terraform/templates/cloud-init.yaml.tftpl
+  find: '    ufw --force enable\n'
+  replace: ''
+  tests: "-k t54"
+  why: Rules are written but the firewall is never turned on.
+
+- id: boot-firewall-allow-all
+  file: intern-task-terraform/terraform/templates/cloud-init.yaml.tftpl
+  find: 'ufw default deny incoming'
+  replace: 'ufw default allow incoming'
+  tests: "-k t54"
+  why: The firewall is on and lets everything in.
+
+- id: boot-firewall-wrong-port
+  file: intern-task-terraform/terraform/templates/cloud-init.yaml.tftpl
+  find: 'ufw allow \$\{app_port\}/tcp'
+  replace: 'ufw allow 22/tcp'
+  tests: "-k t54"
+  why: The firewall opens SSH and blocks the app.
+
+- id: boot-docker-bypasses-firewall
+  file: intern-task-terraform/terraform/templates/cloud-init.yaml.tftpl
+  find: '--network host'
+  replace: '--publish ${app_port}:${app_port}'
+  tests: "-k t55"
+  why: A bridge-published port is NATed before ufw and skips its rules.
+
+- id: boot-wrong-listen-port
+  file: intern-task-terraform/terraform/templates/cloud-init.yaml.tftpl
+  find: '--env PORT=\$\{app_port\} '
+  replace: '--env PORT=9999 '
+  tests: "-k t56"
+  why: The container listens on a port the firewall and security group keep closed.
+
+- id: boot-invalid-cloud-config
+  file: intern-task-terraform/terraform/templates/cloud-init.yaml.tftpl
+  find: 'package_update: true'
+  replace: 'package_update: "certainly"'
+  tests: "-k t58"
+  why: The cloud-config no longer matches the cloud-init schema.
+
+# -------------------------------- pipeline --------------------------------- #
+
+- id: ci-validates-nothing
+  file: .github/workflows/intern-task-terraform-ci.yml
+  find: '    defaults:\n      run:\n        working-directory: intern-task-terraform/terraform\n'
+  replace: ''
+  tests: "-k c02"
+  why: The original fault. validate runs at the repository root and passes on zero files.
+
+- id: ci-no-init
+  file: .github/workflows/intern-task-terraform-ci.yml
+  find: '      - name: Init\n        run: terraform init[^\n]*\n\n'
+  replace: ''
+  tests: "-k c01 or c04"
+  why: validate runs without the provider schema.
+
+- id: ci-init-wants-backend
+  file: .github/workflows/intern-task-terraform-ci.yml
+  find: ' -backend=false'
+  replace: ''
+  tests: "-k c04"
+  why: init would configure a backend if the module ever declared one.
+
+- id: ci-format-not-checked
+  file: .github/workflows/intern-task-terraform-ci.yml
+  find: 'terraform fmt -check -recursive -diff'
+  replace: 'terraform fmt -recursive -diff'
+  tests: "-k c03"
+  why: fmt rewrites the files on the runner and reports success.
+
+- id: ci-blind-to-itself
+  file: .github/workflows/intern-task-terraform-ci.yml
+  find: '(pull_request:\n    paths:\n(?:      - "[^"]+"\n)*?)      - "\.github/workflows/intern-task-terraform-ci\.yml"\n'
+  replace: '\1'
+  tests: "-k c05"
+  why: A pull request that only edits the workflow never runs it.
+
+- id: ci-blind-to-app
+  file: .github/workflows/intern-task-terraform-ci.yml
+  find: '(push:\n    branches: \[main\]\n    paths:\n      - "intern-task-terraform/\*\*"\n)      - "intern-task-app/Dockerfile"\n      - "intern-task-app/app/\*\*"\n'
+  replace: '\1'
+  tests: "-k c06"
+  why: A Dockerfile change that breaks the module does not trigger its checks.
+
+- id: ci-runs-plan
+  file: .github/workflows/intern-task-terraform-ci.yml
+  find: '(      - name: Validate\n        run: terraform validate\n)'
+  replace: '\1\n      - name: Plan\n        run: terraform plan\n'
+  tests: "-k c07"
+  why: plan is back in CI although the maintainers removed it.
+
+- id: ci-write-token
+  file: .github/workflows/intern-task-terraform-ci.yml
+  find: '  contents: read'
+  replace: '  contents: write'
+  tests: "-k c08"
+  why: The job token can push to the repository.
+
+- id: ci-floating-action
+  file: .github/workflows/intern-task-terraform-ci.yml
+  find: 'actions/checkout@[0-9a-f]{40} # v4\.4\.0'
+  replace: 'actions/checkout@v4'
+  tests: "-k c09"
+  why: A third-party action is referenced by a tag that can be moved.
