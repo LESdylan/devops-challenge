@@ -14,6 +14,7 @@ package_update: true
 packages:
   - docker.io
   - ufw
+  - curl
 
 # The real Dockerfile and source of intern-task-app, byte for byte.
 write_files:
@@ -60,8 +61,21 @@ runcmd:
 %{ endif ~}
     ufw --force enable
 
-    # Same command as in the app's README, same Dockerfile, same tag.
-    docker build --tag intern-task-app:local /opt/intern-task-app
+    # Same command as in the app's README, same Dockerfile, same tag. It needs
+    # the network (base image, package index) and first boot is the only run
+    # it gets, so a transient failure is retried before giving up.
+    for attempt in 1 2 3 4 5; do
+        docker build --tag intern-task-app:local /opt/intern-task-app && break
+        echo "docker build failed (attempt $attempt), retrying" >&2
+        sleep 15
+    done
+    docker image inspect intern-task-app:local >/dev/null
 
     systemctl daemon-reload
     systemctl enable --now intern-task-app.service
+
+    # Enabled and started is not serving. Ask the app, so cloud-init reports
+    # an error rather than success when the container did not come up.
+    curl --fail --silent --show-error --output /dev/null \
+        --retry 15 --retry-connrefused --retry-delay 2 \
+        http://127.0.0.1:${app_port}/healthz

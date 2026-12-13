@@ -11,10 +11,11 @@ make cluster     a real kind cluster: rollout, Service, a frozen process
 make terraform   real provider, fake credentials; plan graph, user_data, seeded state
 make vm          boots the rendered user_data in Ubuntu under QEMU (Linux + KVM)
 make             all of the above except vm
-make mutate      breaks the solution 73 ways; each test must notice, for the stated reason
+make mutate      breaks the solution 76 ways; each test must notice, for the stated reason
 make compare     grades upstream pull requests with the same suite (PRS="102 93")
 make trace       every README requirement and review point, against the reports
 make fixture     regenerates the state file the module's own replacement test uses
+make assess      runs the maintainers' own two workflows, step by step (Linux)
 make clean       reports, containers and clusters the tests left
 make fclean      also the tool cache and the virtualenv
 ```

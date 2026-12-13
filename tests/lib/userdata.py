@@ -166,17 +166,34 @@ def carries(view, suffix, data):
     return False
 
 
+def commands(view):
+    """What the bootstrap runs, without what it merely prints: an echo that mentions a command is not that command."""
+    return "\n".join(line for line in view.executable.splitlines()
+                     if not re.match(r"\s*(echo|printf|logger)\b", line))
+
+
 def builds(view, dockerfile, app):
-    fetch = re.search(r'\bgit\s+clone\s+\S+', view.executable) and "intern-task-app" in view.executable
-    return bool(re.search(r'\bdocker\s+(?:buildx\s+)?build\s+', view.executable)
+    script = commands(view)
+    fetch = re.search(r'\bgit\s+clone\s+\S+', script) and "intern-task-app" in script
+    return bool(re.search(r'\bdocker\s+(?:buildx\s+)?build\s+', script)
                 and (fetch or (carries(view, "Dockerfile", dockerfile) and carries(view, "app/app.py", app))))
 
 
 def runs_built_image(view):
     """The unit must run the image that was built, not something else that happens to serve HTTP."""
-    builds = re.findall(r'\bdocker\s+(?:buildx\s+)?build\b[^\n]*', view.executable)
+    builds = re.findall(r'\bdocker\s+(?:buildx\s+)?build\b[^\n]*', commands(view))
     tags = [t for cmd in builds for t in re.findall(r'(?:-t\s*|--tag[=\s]+)["\']?([^\s"\']+)', cmd)]
     return not tags or any(tag in cmd.split() for cmd in docker_runs(view) for tag in tags)
+
+
+def self_check(view, port):
+    """After starting the service, does the bootstrap ask the app, so a dead container fails cloud-init?"""
+    return bool(re.search(r"\b(curl|wget)\b[^\n]*(127\.0\.0\.1|localhost):%d\b" % port, view.executable))
+
+
+def ssh_rules(view):
+    return [line.strip() for line in view.executable.splitlines()
+            if re.match(r"\s*ufw\s+(?:allow|limit)\b.*\b(?:22|ssh|OpenSSH)\b", line)]
 
 
 def service(view):

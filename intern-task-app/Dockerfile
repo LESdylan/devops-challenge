@@ -12,9 +12,10 @@ FROM python:3.14-alpine@sha256:fc403c2c50f4565c87acd31ec1c134cd3bbd7819a35f30183
 # scanners can see the package and its version.
 RUN apk add --no-cache 'tini=~0.19'
 
-# The one place the port is decided; the Kubernetes manifests and the
-# Terraform module follow it. Not the app's default 5000: macOS keeps that
-# port busy, and the README already runs the image on 8080.
+# The image's port. The Terraform module reads it from this line; the
+# Deployment sets PORT itself, next to its containerPort. Not the app's
+# default 5000: macOS keeps that port busy, and the README already runs the
+# image on 8080.
 ENV PORT=8080
 EXPOSE ${PORT}
 

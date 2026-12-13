@@ -446,8 +446,8 @@
 
 - id: boot-no-build
   file: intern-task-terraform/terraform/templates/cloud-init.yaml.tftpl
-  find: '    docker build --tag intern-task-app:local /opt/intern-task-app\n'
-  replace: ''
+  find: 'docker build --tag intern-task-app:local /opt/intern-task-app && break'
+  replace: 'true && break'
   tests: "-k t52"
   expect: 'Expected docker build'
   why: The image is never built.
@@ -531,6 +531,30 @@
   tests: "-k t58"
   expect: 'validate bootstrap'
   why: The cloud-config no longer matches the cloud-init schema.
+
+- id: boot-no-self-check
+  file: intern-task-terraform/terraform/templates/cloud-init.yaml.tftpl
+  find: '    curl --fail --silent --show-error --output /dev/null \\\n        --retry 15 --retry-connrefused --retry-delay 2 \\\n        http://127\.0\.0\.1:\$\{app_port\}/healthz\n'
+  replace: ''
+  tests: "-k t59"
+  expect: 'never asks the app'
+  why: cloud-init reports success without checking that the app answers.
+
+- id: boot-ssh-open-by-default
+  file: intern-task-terraform/terraform/locals.tf
+  find: 'var\.host_firewall_allows_ssh \? var\.ssh_cidr : null'
+  replace: 'var.ssh_cidr'
+  tests: "-k t47"
+  expect: 'must leave only the app port reachable'
+  why: The host firewall opens SSH although the brief asks for the app port only.
+
+- id: boot-ssh-opt-in-too-wide
+  file: intern-task-terraform/terraform/templates/cloud-init.yaml.tftpl
+  find: 'ufw allow from \$\{ssh_cidr\} to any port 22 proto tcp'
+  replace: 'ufw allow 22/tcp'
+  tests: "-k t47"
+  expect: 'to nothing wider'
+  why: Opting in opens SSH on the host to every source, not to ssh_cidr.
 
 # -------------------------------- pipeline --------------------------------- #
 

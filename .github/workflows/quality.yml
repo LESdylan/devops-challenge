@@ -96,9 +96,9 @@ jobs:
           import sys
           import xml.etree.ElementTree as ET
           suite = next(ET.parse(".report/ours/vm.xml").iter("testsuite"))
-          ran = int(suite.get("tests")) - int(suite.get("skipped"))
-          print("VM tests that really ran:", ran)
-          sys.exit(0 if ran == 5 else 1)
+          ran, skipped = int(suite.get("tests")), int(suite.get("skipped"))
+          print("VM tests collected:", ran, "skipped:", skipped)
+          sys.exit(0 if ran >= 6 and skipped == 0 else 1)
           PY
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()

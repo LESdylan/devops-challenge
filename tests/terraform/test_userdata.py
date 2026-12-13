@@ -58,3 +58,31 @@ def test_t57_ec2_userdata_size(user_data, metrics):
 def test_t58_bootstrap_schema_or_shellcheck(user_data, request, subject, tmp_path):
     for index, text in enumerate(user_data.documents):
         tf.validate_document(text, index, request, subject, tmp_path)
+
+
+@case("excellence")
+def test_t59_bootstrap_checks_its_own_result(user_data, host_port):
+    assert userdata.self_check(user_data, host_port), (
+        "The bootstrap never asks the app whether it is up. `systemctl enable --now` succeeds even when the "
+        "container dies a second later, so cloud-init would report success on a dead service. Expected a "
+        "curl or wget to localhost:%d after the start" % host_port)
+
+
+KEY = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIProbeProbeProbeProbeProbeProbeProbeProbeProbe probe@itt"
+
+
+@case("excellence", contract=True)
+def test_t47_ssh_opt_in_renders_and_stays_off_by_default(user_data, runner, initialized, tfvars, plan,
+                                                         request, subject, tmp_path):
+    assert not userdata.ssh_rules(user_data), (
+        "By default the host firewall must leave only the app port reachable, saw %s" % userdata.ssh_rules(user_data))
+    variables = dict(tfvars, host_firewall_allows_ssh="true", ssh_public_key=KEY)
+    key, text = tf.rendered(runner, initialized, variables, runner.planned(initialized, variables))
+    opted = userdata.decode(text, key == "user_data_base64")
+    cidr = tfvars[graph.ssh_variable(plan)]
+    assert userdata.ssh_rules(opted) == ["ufw allow from %s to any port 22 proto tcp" % cidr], (
+        "With host_firewall_allows_ssh the firewall must open SSH to ssh_cidr and to nothing wider, saw %s"
+        % userdata.ssh_rules(opted))
+    assert KEY in opted.text, "ssh_public_key is not authorised for the created user"
+    for index, document in enumerate(opted.documents):
+        tf.validate_document(document, index, request, subject, tmp_path)

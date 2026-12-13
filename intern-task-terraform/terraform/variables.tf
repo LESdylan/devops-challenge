@@ -19,8 +19,17 @@ variable "name" {
   default     = "intern-task-app"
 }
 
+variable "region" {
+  description = "Region to deploy to. The default AMI id belongs to this region; change the two together."
+  type        = string
+  default     = "us-east-1"
+}
+
+# A data source would normally look the image up, but it calls AWS at plan
+# time, which fake credentials cannot answer. Nothing here launches the image,
+# so the default only has to be plausible: check it before a real apply.
 variable "ami_id" {
-  description = "Ubuntu 24.04 LTS (amd64) image. The bootstrap relies on apt, ufw and systemd as that release ships them. The default is the us-east-1 image."
+  description = "Ubuntu 24.04 LTS (amd64) image in var.region. The bootstrap relies on apt, ufw and systemd as that release ships them."
   type        = string
   default     = "ami-0e86e20dae9224db8"
 

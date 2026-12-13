@@ -141,6 +141,7 @@ non-null values otherwise); `schema_version` comes from
 | t44 | contract   | there is a deliberate way to roll a new bootstrap: changing `bootstrap_revision` plans the instance for replacement |
 | t45 | reviewer   | the module ships its own stateful test of this requirement: a `.tftest.hcl` that applies and then plans again, or a script under `tests/` that plans against a state. Asked for in review: a create-only plan does not verify it |
 | t46 | excellence | that shipped test can fail. It is run as submitted (must pass) and again on a copy where `ignore_changes` no longer covers `user_data` and `user_data_replace_on_change = true` (must fail, by its own verdict: a crash is inconclusive). A mock provider plans every change as an in-place update and can never show a replacement, so a test built on one only has teeth if it asserts on the attributes themselves |
+| t47 | contract   | SSH through the host firewall is off by default and, with `host_firewall_allows_ssh`, open to `ssh_cidr` only; the opted-in cloud-config authorises `ssh_public_key` and still passes the cloud-init schema |
 
 Rendered `user_data` (decoded: base64, gzip, cloud-config `write_files`
 with `b64`/`gz+b64` encodings are all unpacked before analysis):
@@ -156,6 +157,7 @@ with `b64`/`gz+b64` encodings are all unpacked before analysis):
 | t56 | reviewer   | the container listens on the port the security group opens to the world: `PORT=<that port>` is passed, or it is the image default |
 | t57 | excellence | under 16 kB once rendered (the EC2 `user_data` limit) |
 | t58 | excellence | valid against the cloud-init schema (`cloud-init schema` in an `ubuntu:24.04` container) when it is `#cloud-config`; `shellcheck` clean when it is a script |
+| t59 | excellence | the bootstrap checks its own result: after starting the service it asks the app on localhost, so cloud-init reports an error, not success, when the container did not come up. Learned from three other submissions |
 
 Real boot (`vm` marker, Linux + `/dev/kvm` only, skipped elsewhere). Boot
 the Ubuntu cloud image of the release the module targets under QEMU with the
@@ -169,6 +171,7 @@ app port, port 22 and one decoy port:
 | t62 | required   | a decoy listener started inside the VM on another port is not reachable from outside |
 | t63 | required   | after a reboot the app answers again without intervention |
 | t64 | required   | the created user exists and `sudo -n true` works for it |
+| t65 | contract   | a second boot with `host_firewall_allows_ssh = true` and `ssh_cidr` set to the test host: SSH answers, the app still answers, the decoy port is still closed |
 
 ## C. Pipeline (`tests/ci/`)
 
