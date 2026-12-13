@@ -1,0 +1,111 @@
+# **************************************************************************** #
+#                                                                              #
+#    devops-challenge                                                          #
+#                                                                              #
+#    make            run every suite against our solution                      #
+#    make fast       static checks only, no daemon needed                      #
+#    make mutate     break the solution on purpose, the tests must notice      #
+#    make compare    grade other submissions with the same tests               #
+#                                                                              #
+# **************************************************************************** #
+
+NAME        := devops-challenge
+
+# ------------------------------- configuration ------------------------------ #
+
+SUBJECT_ROOT ?= $(CURDIR)
+SUBJECT_NAME ?= ours
+PRS          ?= 102 93 156 150 166
+UPSTREAM     := https://github.com/atomityhq/devops-challenge.git
+
+KIND_VERSION        := v0.33.0
+KUBECONFORM_VERSION := v0.8.0
+export TF_VERSION   ?= 1.12.0
+
+CACHE_DIR   := $(CURDIR)/.cache
+REPORT_DIR  := $(CURDIR)/.report
+BIN_DIR     := $(CACHE_DIR)/bin
+VENV        := $(CURDIR)/.venv
+PYTHON      := $(VENV)/bin/python
+PYTEST      := $(PYTHON) -m pytest
+
+OS          := $(shell uname -s | tr A-Z a-z)
+ARCH        := $(shell uname -m | sed -e s/x86_64/amd64/ -e s/aarch64/arm64/)
+
+export PATH := $(BIN_DIR):$(PATH)
+export CACHE_DIR REPORT_DIR SUBJECT_ROOT SUBJECT_NAME
+
+SLUG        := $(shell echo $(SUBJECT_NAME) | tr A-Z a-z | tr -c a-z0-9 - | sed 's/-*$$//')
+JUNIT        = --junitxml=$(REPORT_DIR)/$(SLUG)/$(1).xml -o junit_suite_name=$(1)
+
+# ---------------------------------- suites ---------------------------------- #
+
+all: test
+
+test: static image cluster terraform
+
+fast: static
+
+static: $(VENV)
+	$(PYTEST) -m static $(call JUNIT,static)
+
+image: $(VENV)
+	$(PYTEST) -m docker $(call JUNIT,image)
+
+cluster: $(VENV) $(BIN_DIR)/kind
+	$(PYTEST) -m k8s $(call JUNIT,cluster)
+
+terraform: $(VENV)
+	$(PYTEST) -m terraform $(call JUNIT,terraform)
+
+vm: $(VENV)
+	$(PYTEST) -m vm $(call JUNIT,vm)
+
+# ----------------------- are the tests themselves right? -------------------- #
+
+mutate: $(VENV)
+	$(PYTHON) tools/mutate/run.py $(MUTANTS)
+
+compare: $(VENV) $(BIN_DIR)/kind
+	$(PYTHON) tools/compare/run.py --upstream $(UPSTREAM) $(PRS)
+
+report: $(VENV)
+	$(PYTHON) tools/compare/report.py
+
+# ---------------------------------- tooling --------------------------------- #
+
+tools: $(VENV) $(BIN_DIR)/kind $(BIN_DIR)/kubeconform
+
+$(VENV): tests/requirements.txt
+	python3 -m venv $(VENV)
+	$(PYTHON) -m pip install --quiet --upgrade pip
+	$(PYTHON) -m pip install --quiet -r tests/requirements.txt
+	@touch $(VENV)
+
+$(BIN_DIR)/kind:
+	@mkdir -p $(BIN_DIR)
+	curl -fsSL -o $@ https://kind.sigs.k8s.io/dl/$(KIND_VERSION)/kind-$(OS)-$(ARCH)
+	@chmod +x $@
+
+$(BIN_DIR)/kubeconform:
+	@mkdir -p $(BIN_DIR)
+	curl -fsSL https://github.com/yannh/kubeconform/releases/download/$(KUBECONFORM_VERSION)/kubeconform-$(OS)-$(ARCH).tar.gz \
+		| tar -xz -C $(BIN_DIR) kubeconform
+
+# --------------------------------- cleaning --------------------------------- #
+
+clean:
+	@rm -rf $(REPORT_DIR) .pytest_cache
+	@find . -name __pycache__ -type d -prune -exec rm -rf {} +
+	@-docker ps -aq --filter label=itt.owner=tests | xargs -r docker rm -f >/dev/null 2>&1
+	@-[ -x $(BIN_DIR)/kind ] && $(BIN_DIR)/kind get clusters 2>/dev/null | grep '^itt-' \
+		| xargs -r -n1 $(BIN_DIR)/kind delete cluster --name >/dev/null 2>&1
+
+fclean: clean
+	@rm -rf $(CACHE_DIR) $(VENV)
+	@-docker images -q --filter label=itt.owner=tests | xargs -r docker rmi -f >/dev/null 2>&1
+
+re: fclean all
+
+.PHONY: all test fast static image cluster terraform vm mutate compare report \
+        tools clean fclean re
