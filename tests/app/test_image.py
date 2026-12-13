@@ -1,3 +1,4 @@
+import statistics
 import time
 
 import pytest
@@ -78,3 +79,11 @@ def test_a26_graceful_stop(built, image_tag, subject, metrics):
         metrics.record("stop_seconds", result.seconds, "s")
         assert result.seconds < 3 and code != "137", (
             f"Expected graceful stop under 3 s without SIGKILL, saw {result.seconds:.2f} s and exit {code}")
+
+
+@pytest.mark.excellence
+def test_a29_first_response_is_prompt(image_tag, image_port, subject, metrics):
+    times = [docker.first_response_seconds(image_tag, f"itt-{subject.slug}-start{i}", image_port) for i in range(5)]
+    median = statistics.median(times)
+    metrics.record("startup_seconds", median, "s")
+    assert median < 2, f"Expected a first response within 2 s of docker run, saw a median of {median:.2f} s over {times}"

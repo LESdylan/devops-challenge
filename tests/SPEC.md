@@ -66,11 +66,12 @@ as `intern-task-app:<slug>` from the subject's Dockerfile:
 | a26 | excellence | graceful stop: `docker stop -t 10` returns in under 3 s and the container was not SIGKILLed (exit code is not 137) |
 | a27 | excellence | layer cache: after appending a comment to a *copy* of `app/app.py`, a rebuild re-runs at most 2 steps (parse `--progress=plain`: count steps not marked `CACHED`) |
 | a28 | excellence | image size is at most the base image size + 5 MB |
+| a29 | excellence | first response within 2 s of `docker run` (median of 5 starts, asked from the host every 10 ms). Nothing slow, such as an install, may run at start |
 
 Metrics to record (no assertion on absolute time; machines differ):
 `build_cold_seconds` (`--no-cache`, base already pulled), `build_warm_seconds`
 (no change), `build_after_edit_seconds`, `image_size_bytes`,
-`stop_seconds`, `zombies_leaked`, `startup_seconds` (run to first 200).
+`stop_seconds`, `zombies_leaked`, `startup_seconds` (median, run to first 200).
 
 Live cluster, needs kind (`k8s` marker). One cluster per session named
 `itt-<slug>`, image loaded as `intern-task-app:local` (the tag the README

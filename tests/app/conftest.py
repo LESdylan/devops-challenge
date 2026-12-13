@@ -1,6 +1,5 @@
 import os
 import shutil
-import time
 from contextlib import ExitStack
 from functools import lru_cache
 
@@ -72,16 +71,13 @@ def built(subject, dockerfile, image_tag, tmp_path_factory, metrics):
 
 
 @pytest.fixture(scope="session")
-def default_app(built, image_tag, subject, metrics):
+def default_app(built, image_tag, subject):
     with ExitStack() as stack:
         @docker.session_probe
         def start():
             built()
-            before = time.monotonic()
             name = stack.enter_context(docker.running(image_tag, f"itt-{subject.slug}-default"))
-            port = docker.wait_http(name)
-            metrics.record("startup_seconds", time.monotonic() - before, "s")
-            return name, port
+            return name, docker.wait_http(name)
         yield start
 
 

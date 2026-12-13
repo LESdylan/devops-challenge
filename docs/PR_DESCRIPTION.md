@@ -9,23 +9,24 @@ The pipeline problems and the Terraform work are separate sections below.
 
 **Base image: `python:3.14-alpine`, pinned by digest.** The app is one file
 using only the standard library, so there is nothing to compile against musl
-and Alpine's usual drawback does not apply. The image is 77 MB locally against
+and Alpine's usual drawback does not apply. The image is 77 MB on disk against
 250 MB for `python:3.14-slim`; it pulls, loads into kind and builds on a small
-instance that much faster. The cost is a slower interpreter start (0.9 s to
-first response on the CI runner, against about 0.4 s for Debian-based images).
-That happens once per container, so I took the smaller image.
+instance that much faster. The cost I measured is about 20 ms on the first
+response (0.20 s from `docker run` against 0.18 s for a Debian-based image),
+once per container.
 
 **PID 1 is `tini`, not Python.** I measured the image both ways:
 
 | | Python as PID 1 | tini as PID 1 |
 |---|---|---|
-| `docker stop` | 10.1 s, killed (exit 137) | 0.1 s (exit 143) |
-| `kubectl delete pod` | 31 s (the whole grace period) | 1.5 s |
+| `docker stop` | 10.2 s, then killed (exit 137) | 0.1 s (exit 143) |
+| `kubectl delete pod` | the whole grace period: 10.7 s here, 31 s with the default | 1.5 s |
 | Orphaned processes left as zombies | 5 of 5 | 0 |
 
-A process running as PID 1 gets no default SIGTERM handler from the kernel and
-is the one that must reap orphans; the app does neither. Every rollout would
-wait 30 s per pod, and every `kubectl exec` that leaves a child behind would
+The kernel does not apply a signal's default action to PID 1, so an app with
+no SIGTERM handler ignores it there, and PID 1 is also the process that must
+reap orphans. The app does neither. Every rollout would wait out the grace
+period for each pod, and every `kubectl exec` that leaves a child behind would
 leak a process table entry.
 
 **No multi-stage build.** Nothing is compiled, so there is no build stage to
@@ -50,7 +51,7 @@ makes a missing image fail immediately with `ErrImageNeverPull`;
 a stuck handler stops `/healthz` from answering, and that is the failure the
 probes detect. I checked it rather than assumed it: with the process frozen
 (`SIGSTOP`) in a kind node, the pod left the Service endpoints and was
-restarted 34 s later. Readiness is set to react first (2 failures, 5 s apart)
+restarted 34 s after it froze. Readiness is set to react first (2 failures, 5 s apart)
 so traffic moves away before liveness (3 failures, 10 s apart) restarts the
 container.
 
@@ -210,6 +211,6 @@ terraform plan -var ssh_cidr=0.0.0.0/0            # refused
   must be overridden.
 - The image is built on the instance at first boot, so a registry outage at
   that moment fails the bootstrap. A real deployment would pull a built image.
-- The lock file carries hashes for Linux, macOS and Windows on amd64 and
-  arm64 (Linux, macOS), so `-lockfile=readonly` works on a reviewer's laptop
-  as well as in CI.
+- The lock file carries hashes for five platforms (Linux and macOS on amd64
+  and arm64, Windows on amd64), so `-lockfile=readonly` works on a reviewer's
+  laptop as well as in CI.

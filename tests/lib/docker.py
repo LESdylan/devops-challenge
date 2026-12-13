@@ -3,7 +3,9 @@ import json
 import os
 import re
 import shutil
+import socket
 import time
+import urllib.request
 from contextlib import contextmanager
 from functools import lru_cache
 from pathlib import Path
@@ -108,6 +110,27 @@ def running(image, name, *options):
         yield name
     finally:
         cli("rm", "-f", container_id)
+
+
+def free_port():
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        return probe.getsockname()[1]
+
+
+def first_response_seconds(image, name, port):
+    """From `docker run` to the first HTTP 200, asked from the host every 10 ms."""
+    host = free_port()
+    url = "http://127.0.0.1:%d/healthz" % host
+    start = time.monotonic()
+    with running(image, name, "-p", "127.0.0.1:%d:%d" % (host, port)):
+        while time.monotonic() < start + 15:
+            try:
+                with urllib.request.urlopen(url, timeout=0.5):
+                    return time.monotonic() - start
+            except OSError:
+                time.sleep(0.01)
+        raise AssertionError("No HTTP 200 on port %d within 15 s of start\n%s" % (port, diagnose(name)))
 
 
 def diagnose(name):

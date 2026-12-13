@@ -49,6 +49,14 @@
   expect: 'steps to rerun after editing'
   why: Source is copied before the package install, so every edit reinstalls packages.
 
+- id: image-slow-start
+  file: intern-task-app/Dockerfile
+  find: '^CMD \["python", "app\.py"\]$'
+  replace: 'CMD ["sh", "-c", "sleep 3 && exec python app.py"]'
+  tests: "-k a29"
+  expect: 'first response within'
+  why: Something slow runs before the app at every start.
+
 - id: image-no-dockerignore
   file: intern-task-app/.dockerignore
   delete_file: true
