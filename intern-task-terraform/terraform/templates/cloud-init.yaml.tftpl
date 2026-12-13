@@ -1,0 +1,67 @@
+#cloud-config
+
+users:
+  - name: ${admin_user}
+    shell: /bin/bash
+    lock_passwd: true
+    sudo: "ALL=(ALL) NOPASSWD:ALL"
+%{ if ssh_public_key != null ~}
+    ssh_authorized_keys:
+      - ${ssh_public_key}
+%{ endif ~}
+
+package_update: true
+packages:
+  - docker.io
+  - ufw
+
+# The real Dockerfile and source of intern-task-app, byte for byte.
+write_files:
+  - path: /opt/intern-task-app/Dockerfile
+    encoding: b64
+    content: ${dockerfile_b64}
+  - path: /opt/intern-task-app/app/app.py
+    encoding: b64
+    content: ${app_source_b64}
+  - path: /etc/systemd/system/intern-task-app.service
+    content: |
+      [Unit]
+      Description=intern-task-app container
+      Requires=docker.service
+      After=docker.service network-online.target
+      Wants=network-online.target
+
+      [Service]
+      ExecStartPre=-/usr/bin/docker rm --force intern-task-app
+      ExecStart=/usr/bin/docker run --rm --name intern-task-app \
+          --network host --read-only --cap-drop ALL \
+          --security-opt no-new-privileges \
+          --env PORT=${app_port} intern-task-app:local
+      ExecStop=/usr/bin/docker stop intern-task-app
+      Restart=always
+      RestartSec=5
+      SuccessExitStatus=143
+
+      [Install]
+      WantedBy=multi-user.target
+
+runcmd:
+  - |
+    set -eu
+
+    # Firewall first, so nothing is ever reachable by accident. The container
+    # uses the host network: ports that Docker publishes through its bridge
+    # are NATed before ufw sees them and would skip these rules.
+    ufw default deny incoming
+    ufw default allow outgoing
+    ufw allow ${app_port}/tcp
+%{ if ssh_cidr != null ~}
+    ufw allow from ${ssh_cidr} to any port 22 proto tcp
+%{ endif ~}
+    ufw --force enable
+
+    # Same command as in the app's README, same Dockerfile, same tag.
+    docker build --tag intern-task-app:local /opt/intern-task-app
+
+    systemctl daemon-reload
+    systemctl enable --now intern-task-app.service
