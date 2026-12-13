@@ -9,7 +9,7 @@ import uuid
 
 import pytest
 
-from lib import plan as graph, vm
+from lib import terraform as tf, vm
 
 pytestmark = [pytest.mark.vm, pytest.mark.required]
 
@@ -19,7 +19,8 @@ def observation(request, subject, metrics):
     reason = vm.unavailable()
     if reason:
         pytest.skip(reason)
-    key, value = graph.payload(request.getfixturevalue("plan"))
+    # Not the plan's own value: provider 5 keeps only a SHA-1 of user_data there.
+    key, value = tf.rendered(*(request.getfixturevalue(name) for name in ("runner", "initialized", "tfvars", "plan")))
     script = request.getfixturevalue("user_data").executable
     if re.search(r"\b(dnf|yum)\s+install\b", script) and not re.search(r"\bapt(-get)?\s+install\b", script):
         pytest.skip("The bootstrap targets an RPM distribution; the test VM is Ubuntu")
