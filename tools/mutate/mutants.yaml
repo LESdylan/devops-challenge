@@ -4,6 +4,8 @@
 #   find     regex (MULTILINE) that must match exactly once in `file`
 #   replace  re.sub template; \n is a newline, \1 a group
 #   tests    pytest -k expression: the tests expected to fail
+#   expect   regex the failure output must contain. Without it a mutant could be
+#            "killed" by an unrelated breakage, such as a plan that no longer runs
 
 # ------------------------------- app: image -------------------------------- #
 
@@ -12,6 +14,7 @@
   find: '^ENTRYPOINT \["/sbin/tini", "--"\]\n'
   replace: ''
   tests: "-k a25 or a26"
+  expect: 'reap orphan children'
   why: Python runs as PID 1, so SIGTERM is ignored and orphans are never reaped.
 
 - id: image-runs-as-root
@@ -19,6 +22,7 @@
   find: '^USER 10001:10001\n'
   replace: ''
   tests: "-k a08 or a23"
+  expect: 'non-root runtime UID'
   why: The container process is root.
 
 - id: image-named-user
@@ -26,6 +30,7 @@
   find: '^USER 10001:10001$'
   replace: 'USER nobody'
   tests: "-k a08"
+  expect: 'numeric non-root USER'
   why: A user name, which runAsNonRoot cannot verify.
 
 - id: image-floating-base
@@ -33,6 +38,7 @@
   find: '@sha256:[0-9a-f]{64}'
   replace: ''
   tests: "-k a11"
+  expect: 'immutable FROM'
   why: The base image is a moving tag.
 
 - id: image-cache-buster
@@ -40,12 +46,14 @@
   find: '^RUN apk add'
   replace: 'COPY app/app.py /tmp/app.py\nRUN apk add'
   tests: "-k a27"
+  expect: 'steps to rerun after editing'
   why: Source is copied before the package install, so every edit reinstalls packages.
 
 - id: image-no-dockerignore
   file: intern-task-app/.dockerignore
   delete_file: true
   tests: "-k a13"
+  expect: 'limit the context'
   why: The whole directory is sent as build context.
 
 # ----------------------------- app: manifests ------------------------------ #
@@ -55,6 +63,7 @@
   find: 'imagePullPolicy: Never'
   replace: 'imagePullPolicy: Always'
   tests: "-k a05"
+  expect: 'Never or IfNotPresent'
   why: The kubelet asks a registry for an image that only exists locally.
 
 - id: deploy-pull-if-not-present
@@ -62,20 +71,23 @@
   find: 'imagePullPolicy: Never'
   replace: 'imagePullPolicy: IfNotPresent'
   tests: "-k a07"
+  expect: 'registry lookup'
   why: A missing image falls back to a registry that does not have it.
 
 - id: deploy-no-readiness
   file: intern-task-app/k8s/deployment.yaml
-  find: '^(\s*)readinessProbe:'
-  replace: '\1lifecycleNote:'
+  find: '\n\s+readinessProbe:\n\s+httpGet:\n\s+path: /healthz\n\s+port: http\n\s+periodSeconds: 5\n\s+timeoutSeconds: 2\n\s+failureThreshold: 2'
+  replace: ''
   tests: "-k a03"
+  expect: 'Expected readinessProbe'
   why: No readiness probe.
 
 - id: deploy-no-liveness
   file: intern-task-app/k8s/deployment.yaml
-  find: '^(\s*)livenessProbe:'
-  replace: '\1lifecycleNote:'
+  find: '\n\s+livenessProbe:\n\s+httpGet:\n\s+path: /healthz\n\s+port: http\n\s+periodSeconds: 10\n\s+timeoutSeconds: 2\n\s+failureThreshold: 3'
+  replace: ''
   tests: "-k a03"
+  expect: 'Expected livenessProbe'
   why: No liveness probe.
 
 - id: deploy-liveness-rubber-stamp
@@ -83,6 +95,7 @@
   find: '(livenessProbe:\n\s+httpGet:\n\s+path: )/healthz'
   replace: '\1/'
   tests: "-k a03"
+  expect: 'Expected livenessProbe GET /healthz'
   why: Liveness probes the home page instead of the health endpoint.
 
 - id: deploy-lazy-liveness
@@ -90,6 +103,7 @@
   find: 'failureThreshold: 3'
   replace: 'failureThreshold: 30'
   tests: "-k a12"
+  expect: 'liveness detection under'
   why: A hung process is only restarted after five minutes.
 
 - id: deploy-wrong-container-port
@@ -97,6 +111,7 @@
   find: 'containerPort: 8080'
   replace: 'containerPort: 8081'
   tests: "-k a06"
+  expect: 'containerPort 8080, saw'
   why: Probes and Service point at a port nothing listens on.
 
 - id: deploy-wrong-env-port
@@ -104,6 +119,7 @@
   find: 'value: "8080"'
   replace: 'value: "9090"'
   tests: "-k a06"
+  expect: 'containerPort 9090, saw'
   why: The app is told to listen on a port the manifests do not use.
 
 - id: deploy-label-mismatch
@@ -111,6 +127,7 @@
   find: '(template:\n\s+metadata:\n\s+labels:\n\s+app: )intern-task-app'
   replace: '\1something-else'
   tests: "-k a02"
+  expect: 'must select pods labeled'
   why: Pods do not carry the required label.
 
 - id: deploy-wrong-name
@@ -118,6 +135,7 @@
   find: '^  name: intern-task-app$'
   replace: '  name: app'
   tests: "-k a02"
+  expect: 'Expected Deployment intern-task-app'
   why: The Deployment is not named as required.
 
 - id: deploy-privilege-escalation
@@ -125,6 +143,7 @@
   find: 'allowPrivilegeEscalation: false'
   replace: 'allowPrivilegeEscalation: true'
   tests: "-k a09"
+  expect: 'privilege escalation disabled'
   why: The container may gain privileges.
 
 - id: deploy-writable-root
@@ -132,6 +151,7 @@
   find: 'readOnlyRootFilesystem: true'
   replace: 'readOnlyRootFilesystem: false'
   tests: "-k a09"
+  expect: 'read-only root filesystem'
   why: The root filesystem is writable.
 
 - id: deploy-no-limits
@@ -139,12 +159,14 @@
   find: '\n\s+limits:\n\s+cpu: 250m\n\s+memory: 64Mi'
   replace: ''
   tests: "-k a10"
+  expect: 'Missing limits'
   why: Nothing bounds the container's memory or cpu.
 
 - id: service-missing
   file: intern-task-app/k8s/service.yaml
   delete_file: true
   tests: "-k a01"
+  expect: 'Missing required files'
   why: No Service manifest.
 
 - id: service-wrong-port
@@ -152,6 +174,7 @@
   find: 'port: 80$'
   replace: 'port: 81'
   tests: "-k a04"
+  expect: 'Service port 80'
   why: The Service does not expose port 80.
 
 - id: service-wrong-target
@@ -159,6 +182,7 @@
   find: 'targetPort: http'
   replace: 'targetPort: 5000'
   tests: "-k a06"
+  expect: 'must reach port 8080'
   why: The Service routes to the app's unused default port.
 
 - id: service-wrong-selector
@@ -166,6 +190,7 @@
   find: '(selector:\n\s+app: )intern-task-app'
   replace: '\1something-else'
   tests: "-k a04"
+  expect: 'Service must route to the app pods'
   why: The Service selects no pod.
 
 # ------------------------- app: seen in a live cluster --------------------- #
@@ -175,13 +200,15 @@
   find: 'imagePullPolicy: Never'
   replace: 'imagePullPolicy: Always'
   tests: "-k a40 or a41"
+  expect: 'Expected Ready pods within'
   why: Pods sit in ImagePullBackOff and the rollout never completes.
 
 - id: live-no-liveness
   file: intern-task-app/k8s/deployment.yaml
-  find: '^(\s*)livenessProbe:'
-  replace: '\1lifecycleNote:'
+  find: '\n\s+livenessProbe:\n\s+httpGet:\n\s+path: /healthz\n\s+port: http\n\s+periodSeconds: 10\n\s+timeoutSeconds: 2\n\s+failureThreshold: 3'
+  replace: ''
   tests: "-k a43"
+  expect: 'restart'
   why: A frozen process is never restarted.
 
 - id: live-no-init
@@ -189,6 +216,7 @@
   find: '^ENTRYPOINT \["/sbin/tini", "--"\]\n'
   replace: ''
   tests: "-k a44"
+  expect: 'deletion under'
   why: Deleting a pod waits out the whole grace period.
 
 # --------------------------- terraform: network ---------------------------- #
@@ -198,6 +226,7 @@
   find: 'destination_cidr_block = "0\.0\.0\.0/0"'
   replace: 'destination_cidr_block = "10.99.0.0/16"'
   tests: "-k t11"
+  expect: 'default IPv4 route'
   why: The subnet has a gateway but no route to the internet.
 
 - id: tf-no-public-address
@@ -205,6 +234,7 @@
   find: 'associate_public_ip_address = true'
   replace: 'associate_public_ip_address = false'
   tests: "-k t13"
+  expect: 'no enabled public IPv4'
   why: The instance has no public address.
 
 - id: tf-boot-before-route
@@ -212,6 +242,7 @@
   find: '  depends_on = \[\n    aws_route\.internet,\n    aws_route_table_association\.public,\n  \]\n'
   replace: ''
   tests: "-k t14"
+  expect: 'Boot can precede'
   why: The instance may boot, and run cloud-init, before it has internet.
 
 # ------------------------ terraform: security group ------------------------ #
@@ -221,6 +252,7 @@
   find: 'cidr_ipv4         = var\.ssh_cidr'
   replace: 'cidr_ipv4         = "0.0.0.0/0"'
   tests: "-k t21"
+  expect: 'SSH ingress only from'
   why: SSH is open to the whole internet.
 
 - id: tf-ssh-default-cidr
@@ -228,6 +260,7 @@
   find: '(variable "ssh_cidr" \{\n)'
   replace: '\1  default = "10.0.0.0/8"\n'
   tests: "-k t21"
+  expect: 'misleading default'
   why: The SSH source has a default that is nobody's address.
 
 - id: tf-world-cidr-accepted
@@ -235,6 +268,7 @@
   find: '  validation \{\n    condition     = !endswith\(var\.ssh_cidr, "/0"\)\n    error_message = "[^"]*"\n  \}\n'
   replace: ''
   tests: "-k t23"
+  expect: 'reject ''0.0.0.0/0'''
   why: ssh_cidr = 0.0.0.0/0 is accepted.
 
 - id: tf-garbage-cidr-accepted
@@ -242,6 +276,7 @@
   find: '  validation \{\n    condition     = can\(cidrnetmask\(var\.ssh_cidr\)\)\n    error_message = "[^"]*"\n  \}\n'
   replace: ''
   tests: "-k t24"
+  expect: 'reject ''not-a-cidr'''
   why: A malformed ssh_cidr reaches the provider instead of being refused.
 
 - id: tf-extra-ingress
@@ -249,6 +284,7 @@
   find: '^# The bootstrap downloads packages'
   replace: 'resource "aws_vpc_security_group_ingress_rule" "extra" {\n  security_group_id = aws_security_group.app.id\n  cidr_ipv4         = "0.0.0.0/0"\n  ip_protocol       = "tcp"\n  from_port         = 443\n  to_port           = 443\n}\n\n# The bootstrap downloads packages'
   tests: "-k t20"
+  expect: 'Expected exactly TCP/22'
   why: A third inbound port is open.
 
 - id: tf-app-port-range
@@ -256,6 +292,7 @@
   find: 'to_port           = local\.app_port'
   replace: 'to_port           = local.app_port + 100'
   tests: "-k t20 or t22"
+  expect: 'Expected exactly TCP/22|public IPv4 ingress'
   why: The app rule opens a hundred ports instead of one.
 
 # ------------------------- terraform: instance ----------------------------- #
@@ -265,6 +302,7 @@
   find: '    ignore_changes = \[user_data\]\n'
   replace: ''
   tests: "-k t43"
+  expect: 'must plan nothing new'
   why: A bootstrap edit plans a stop/start of the running instance that changes nothing on it.
 
 - id: tf-userdata-change-replaces
@@ -272,6 +310,7 @@
   find: '(  user_data                   = local\.user_data\n)([\s\S]*?)    ignore_changes = \[user_data\]\n'
   replace: '\1  user_data_replace_on_change = true\n\2'
   tests: "-k t42"
+  expect: 'instance to survive'
   why: A bootstrap edit destroys and recreates the instance.
 
 - id: tf-no-rollout-path
@@ -279,6 +318,7 @@
   find: '    replace_triggered_by = \[terraform_data\.bootstrap_revision\]\n'
   replace: ''
   tests: "-k t44"
+  expect: 'should replace EC2'
   why: There is no way left to roll out a new bootstrap.
 
 - id: tf-provisioner
@@ -286,6 +326,7 @@
   find: '(  user_data                   = local\.user_data\n)'
   replace: '\1\n  provisioner "local-exec" {\n    command = "true"\n  }\n'
   tests: "-k t05"
+  expect: 'found provisioners'
   why: A provisioner block, which the brief forbids.
 
 - id: tf-imdsv1
@@ -293,6 +334,7 @@
   find: 'http_tokens                 = "required"'
   replace: 'http_tokens                 = "optional"'
   tests: "-k t33"
+  expect: 'http_tokens'
   why: The metadata service accepts unauthenticated requests.
 
 - id: tf-unencrypted-disk
@@ -300,6 +342,7 @@
   find: 'encrypted   = true'
   replace: 'encrypted   = false'
   tests: "-k t33"
+  expect: 'encrypted=True'
   why: The root volume is not encrypted.
 
 # ----------------------- terraform: variables, outputs --------------------- #
@@ -309,6 +352,7 @@
   find: 'app_port = tonumber\(regex\(.*\)\[0\]\)'
   replace: 'app_port = 8080'
   tests: "-k t32"
+  expect: 'Image port \d+ missing'
   why: The port is hardcoded and drifts as soon as the Dockerfile changes.
 
 - id: tf-wrong-port-output
@@ -316,6 +360,7 @@
   find: 'value       = local\.app_port'
   replace: 'value       = local.app_port + 1'
   tests: "-k t30"
+  expect: 'No planned output exposes host port'
   why: The output reports a port the app does not use.
 
 - id: tf-no-ip-output
@@ -323,6 +368,7 @@
   find: 'value       = aws_instance\.app\.public_ip'
   replace: 'value       = aws_instance.app.private_ip'
   tests: "-k t30"
+  expect: 'No output exposes the instance public_ip'
   why: The output is the private address.
 
 - id: tf-ami-required
@@ -330,6 +376,7 @@
   find: '  default     = "ami-0e86e20dae9224db8"\n'
   replace: ''
   tests: "-k t31"
+  expect: 'default'
   why: The AMI has no default although any plausible one would do.
 
 - id: tf-no-skip-flags
@@ -337,6 +384,7 @@
   find: '  skip_region_validation      = true\n'
   replace: ''
   tests: "-k t04"
+  expect: 'offline AWS provider flags'
   why: One of the three required provider arguments is missing.
 
 - id: tf-unpinned-provider
@@ -344,6 +392,7 @@
   find: '      version = "~> 6\.0"\n'
   replace: ''
   tests: "-k t34"
+  expect: 'version constraint'
   why: Any provider major may be selected, and with it another user_data behaviour.
 
 - id: tf-unformatted
@@ -351,6 +400,7 @@
   find: '  description = "Public IPv4 address of the instance\."'
   replace: 'description="Public IPv4 address of the instance."'
   tests: "-k t01"
+  expect: 'fmt -check'
   why: The module is not formatted.
 
 # -------------------------- terraform: bootstrap --------------------------- #
@@ -360,6 +410,7 @@
   find: 'NOPASSWD:ALL'
   replace: 'ALL'
   tests: "-k t50"
+  expect: 'NOPASSWD'
   why: sudo asks for a password the user does not have.
 
 - id: boot-no-docker
@@ -367,6 +418,7 @@
   find: '  - docker\.io\n'
   replace: ''
   tests: "-k t51"
+  expect: 'Expected Docker'
   why: Docker is never installed.
 
 - id: boot-no-build
@@ -374,6 +426,7 @@
   find: '    docker build --tag intern-task-app:local /opt/intern-task-app\n'
   replace: ''
   tests: "-k t52"
+  expect: 'Expected docker build'
   why: The image is never built.
 
 - id: boot-foreign-dockerfile
@@ -381,6 +434,7 @@
   find: 'dockerfile_b64 = base64encode\(local\.dockerfile\)'
   replace: 'dockerfile_b64 = base64encode("FROM nginx:alpine\\n")'
   tests: "-k t52"
+  expect: 'Expected docker build'
   why: The instance builds something other than the app's Dockerfile.
 
 - id: boot-stand-in-service
@@ -388,6 +442,7 @@
   find: '--env PORT=\$\{app_port\} intern-task-app:local'
   replace: '--env PORT=${app_port} nginx:alpine'
   tests: "-k t52 or t53"
+  expect: 'not the one that runs'
   why: The unit runs a generic web server, not the image it built.
 
 - id: boot-not-enabled
@@ -395,6 +450,7 @@
   find: 'systemctl enable --now intern-task-app\.service'
   replace: 'systemctl start intern-task-app.service'
   tests: "-k t53"
+  expect: 'No enabled systemd unit'
   why: The service runs now but is gone after a reboot.
 
 - id: boot-no-restart
@@ -402,6 +458,7 @@
   find: '      Restart=always\n      RestartSec=5\n'
   replace: ''
   tests: "-k t53"
+  expect: 'No enabled systemd unit'
   why: A crashed container stays down.
 
 - id: boot-firewall-off
@@ -409,6 +466,7 @@
   find: '    ufw --force enable\n'
   replace: ''
   tests: "-k t54"
+  expect: 'default-deny inbound firewall'
   why: Rules are written but the firewall is never turned on.
 
 - id: boot-firewall-allow-all
@@ -416,6 +474,7 @@
   find: 'ufw default deny incoming'
   replace: 'ufw default allow incoming'
   tests: "-k t54"
+  expect: 'default-deny inbound firewall'
   why: The firewall is on and lets everything in.
 
 - id: boot-firewall-wrong-port
@@ -423,6 +482,7 @@
   find: 'ufw allow \$\{app_port\}/tcp'
   replace: 'ufw allow 22/tcp'
   tests: "-k t54"
+  expect: 'default-deny inbound firewall'
   why: The firewall opens SSH and blocks the app.
 
 - id: boot-docker-bypasses-firewall
@@ -430,6 +490,7 @@
   find: '--network host'
   replace: '--publish ${app_port}:${app_port}'
   tests: "-k t55"
+  expect: 'host networking, loopback publishing'
   why: A bridge-published port is NATed before ufw and skips its rules.
 
 - id: boot-wrong-listen-port
@@ -437,6 +498,7 @@
   find: '--env PORT=\$\{app_port\} '
   replace: '--env PORT=9999 '
   tests: "-k t56"
+  expect: 'container listens elsewhere'
   why: The container listens on a port the firewall and security group keep closed.
 
 - id: boot-invalid-cloud-config
@@ -444,6 +506,7 @@
   find: 'package_update: true'
   replace: 'package_update: "certainly"'
   tests: "-k t58"
+  expect: 'validate bootstrap'
   why: The cloud-config no longer matches the cloud-init schema.
 
 # -------------------------------- pipeline --------------------------------- #
@@ -453,6 +516,7 @@
   find: '    defaults:\n      run:\n        working-directory: intern-task-terraform/terraform\n'
   replace: ''
   tests: "-k c02"
+  expect: 'CI accepted'
   why: The original fault. validate runs at the repository root and passes on zero files.
 
 - id: ci-no-init
@@ -460,6 +524,7 @@
   find: '      - name: Init\n        run: terraform init[^\n]*\n\n'
   replace: ''
   tests: "-k c01 or c04"
+  expect: 'Validate exited|earlier init'
   why: validate runs without the provider schema.
 
 - id: ci-init-wants-backend
@@ -467,6 +532,7 @@
   find: ' -backend=false'
   replace: ''
   tests: "-k c04"
+  expect: 'backend-free init'
   why: init would configure a backend if the module ever declared one.
 
 - id: ci-format-not-checked
@@ -474,6 +540,7 @@
   find: 'terraform fmt -check -recursive -diff'
   replace: 'terraform fmt -recursive -diff'
   tests: "-k c03"
+  expect: 'CI accepted'
   why: fmt rewrites the files on the runner and reports success.
 
 - id: ci-blind-to-itself
@@ -481,6 +548,7 @@
   find: '(pull_request:\n    paths:\n(?:      - "[^"]+"\n)*?)      - "\.github/workflows/intern-task-terraform-ci\.yml"\n'
   replace: '\1'
   tests: "-k c05"
+  expect: 'must trigger a run'
   why: A pull request that only edits the workflow never runs it.
 
 - id: ci-blind-to-app
@@ -488,6 +556,7 @@
   find: '(push:\n    branches: \[main\]\n    paths:\n      - "intern-task-terraform/\*\*"\n)      - "intern-task-app/Dockerfile"\n      - "intern-task-app/app/\*\*"\n'
   replace: '\1'
   tests: "-k c06"
+  expect: 'must trigger a run'
   why: A Dockerfile change that breaks the module does not trigger its checks.
 
 - id: ci-runs-plan
@@ -495,6 +564,7 @@
   find: '(      - name: Validate\n        run: terraform validate\n)'
   replace: '\1\n      - name: Plan\n        run: terraform plan\n'
   tests: "-k c07"
+  expect: 'fmt and validate'
   why: plan is back in CI although the maintainers removed it.
 
 - id: ci-write-token
@@ -502,6 +572,7 @@
   find: '  contents: read'
   replace: '  contents: write'
   tests: "-k c08"
+  expect: 'at most contents: read'
   why: The job token can push to the repository.
 
 - id: ci-floating-action
@@ -509,4 +580,5 @@
   find: 'actions/checkout@[0-9a-f]{40} # v4\.4\.0'
   replace: 'actions/checkout@v4'
   tests: "-k c09"
+  expect: 'immutable action commit'
   why: A third-party action is referenced by a tag that can be moved.

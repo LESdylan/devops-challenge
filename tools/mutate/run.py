@@ -49,7 +49,10 @@ def pytest_run(command, args, tree, name, report):
                           stderr=subprocess.STDOUT, text=True)
 
 
-def status(code):
+def status(code, output="", expect=None):
+    """A mutant killed by an unrelated failure proves nothing about the test meant to catch it."""
+    if code == 1 and expect and not re.search(expect, output):
+        return "MISKILLED"
     return {0: "SURVIVED", 1: "KILLED"}.get(code, "ERROR")
 
 
@@ -65,7 +68,7 @@ def trial(mutant, command=PYTEST, source=ROOT):
         else:
             proc = pytest_run(command, selection(mutant["tests"]), tree, "mutant-" + mutant["id"],
                               Path(temp) / "report")
-            outcome, detail = status(proc.returncode), proc.stdout
+            outcome, detail = status(proc.returncode, proc.stdout, mutant.get("expect")), proc.stdout
     return dict(id=mutant["id"], status=outcome, seconds=round(time.monotonic() - start, 2),
                 why=mutant["why"], detail=detail)
 
@@ -85,7 +88,7 @@ def publish(rows):
     print(f"{'id':24} {'status':10} {'seconds':>7}  why")
     for row in rows:
         print("{id:24} {status:10} {seconds:7.2f}  {why}".format(**row))
-        if row["status"] in ("ERROR", "INVALID"):
+        if row["status"] in ("ERROR", "INVALID", "MISKILLED"):
             print(row["detail"])
     percentage = f"{score:.1%}" if valid else "no valid trials"
     print(f"Mutation score {killed}/{valid} ({percentage})")

@@ -82,7 +82,7 @@ prescribes), manifests applied unmodified with `kubectl apply -f k8s/`:
 | a41 | required   | no pod ever reports `ImagePullBackOff`/`ErrImagePull`; restart count is 0 after rollout |
 | a42 | required   | through the Service on port 80 (port-forward): `/healthz` is `ok`, `/` is `hello from intern-task` |
 | a43 | reviewer   | probes catch a real failure: freeze the app with `SIGSTOP` (`docker exec <node> pkill -STOP -f app.py`); within 90 s the pod leaves the Service endpoints (readiness) and its `restartCount` increases (liveness); it then becomes Ready again |
-| a44 | excellence | graceful termination: `kubectl delete pod` of a Ready pod returns in under 10 s (a PID 1 that ignores SIGTERM waits out the 30 s grace period) |
+| a44 | excellence | graceful termination: `kubectl delete pod` of a Ready pod returns in under 6 s (a PID 1 that ignores SIGTERM waits out the grace period, 30 s by default) |
 
 Metrics: `k8s_rollout_seconds`, `k8s_pod_delete_seconds`,
 `k8s_hang_detect_seconds`.
@@ -96,8 +96,8 @@ with the copy mounted. Fake credentials, `TF_PLUGIN_CACHE_DIR` under
 `.cache/`, never a real AWS call (`-refresh=false` whenever a state exists).
 
 Required variables are discovered from `configuration.root_module.variables`
-(those without `default`) and answered by name: anything containing `cidr`,
-`ssh` or `ip` gets `203.0.113.7/32`; anything else gets a plausible string.
+(those without `default`) and answered by name: anything containing `ami` gets an AMI id, anything containing `cidr`, `ssh`
+or `ip` gets `203.0.113.7/32`, anything else a plausible string.
 
 | id  | tier       | asserts |
 |-----|------------|---------|

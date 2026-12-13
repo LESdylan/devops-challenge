@@ -2,7 +2,7 @@ import sys
 
 import pytest
 
-from run import apply, selection, trial
+from run import apply, selection, status, trial
 
 
 def mutant():
@@ -66,3 +66,9 @@ def test_baseline_runs_each_selection_once(tmp_path):
     with pytest.raises(ValueError, match="baseline is red.*a01"):
         baseline(group, [sys.executable, "-c", program])
     assert log.read_text().splitlines() == ["['-k', 'a04']", "['-k', 'a01']"]
+
+
+def test_kill_for_another_reason_is_not_a_kill():
+    assert status(1, "E AssertionError: terraform plan failed", "AMI .* default") == "MISKILLED"
+    assert status(1, "E AssertionError: AMI variable has no default", "AMI .* default") == "KILLED"
+    assert status(0, "", "anything") == "SURVIVED"

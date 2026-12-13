@@ -90,6 +90,13 @@ def container(slug, options, image, args):
         run(["docker", "rm", "-f", name], timeout=30)
 
 
+def answer(name):
+    """A believable value for a required variable, guessed from its name."""
+    if re.search("ami", name, re.I):
+        return "ami-0123456789abcdef0"
+    return graph.CIDR if re.search("cidr|ssh|ip", name, re.I) else "intern-test"
+
+
 class Runner:
     def __init__(self, subject):
         self.slug = subject.slug
@@ -139,7 +146,7 @@ class Runner:
         names = re.findall(r'variable\s+"([\w-]+)"\s+is not set', first.output)
         if not names:
             checked(first, "discover required Terraform variables")
-        return {k: graph.CIDR if re.search("cidr|ssh|ip", k, re.I) else "intern-test" for k in names}
+        return {k: answer(k) for k in names}
 
     def planned(self, tree, variables):
         checked(self.plan(tree, variables), "terraform plan -refresh=false")

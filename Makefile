@@ -3,7 +3,7 @@
 #    devops-challenge                                                          #
 #                                                                              #
 #    make            run every suite against our solution                      #
-#    make fast       static checks only, no daemon needed                      #
+#    make fast       static checks and tool self-tests, no daemon needed       #
 #    make mutate     break the solution on purpose, the tests must notice      #
 #    make compare    grade other submissions with the same tests               #
 #                                                                              #
@@ -44,7 +44,7 @@ all: test
 
 test: static image cluster terraform
 
-fast: static
+fast: static selftest
 
 static: $(VENV) $(BIN_DIR)/actionlint
 	$(PYTEST) -m static $(call JUNIT,static)
@@ -62,6 +62,9 @@ vm: $(VENV)
 	$(PYTEST) -m vm $(call JUNIT,vm)
 
 # ----------------------- are the tests themselves right? -------------------- #
+
+selftest: $(VENV)
+	$(PYTEST) -c /dev/null -q tools
 
 mutate: $(VENV)
 	$(PYTHON) tools/mutate/run.py $(MUTANTS)
@@ -110,5 +113,5 @@ fclean: clean
 
 re: fclean all
 
-.PHONY: all test fast static image cluster terraform vm mutate compare report \
-        tools clean fclean re
+.PHONY: all test fast static selftest image cluster terraform vm mutate compare \
+        report tools clean fclean re

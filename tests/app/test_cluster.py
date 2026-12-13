@@ -58,5 +58,5 @@ def test_a44_ready_pod_terminates_promptly(cluster, metrics):
     pod = live.ready_pod()["metadata"]["name"]
     result = live.ctl("delete", "pod", pod, "--wait=true", "--timeout=65s", timeout=70, check=False)
     metrics.record("k8s_pod_delete_seconds", result.seconds, "s")
-    assert result.ok and result.seconds < 10, (
-        f"Expected {pod} deletion under 10 s, saw {result.seconds:.2f} s and exit {result.returncode}: {result.output}")
+    assert result.ok and result.seconds < 6, (
+        f"Expected {pod} deletion under 6 s, saw {result.seconds:.2f} s and exit {result.returncode}: {result.output}")
