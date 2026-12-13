@@ -27,12 +27,12 @@ sh tests/replacement.sh                       # what a change does to an existin
 
 - **Base image:** `python:3.14-alpine`, pinned by digest. The app is one file
   on the standard library, so nothing has to compile against musl, and the
-  image is about a third of the Debian slim one (77 MB against 250 MB for
-  `python:3.14-slim` here).
+  image is less than half of one built on `python:3.14-slim` (18 MB against
+  43 MB on a GitHub runner).
 - **PID 1 is `tini`.** Python as PID 1 ignores SIGTERM and never reaps
   orphans. I measured both: `docker stop` took 10 s and ended in a kill, a pod
   took its whole grace period to go, and 5 of 5 orphaned processes stayed as
-  zombies. With `tini`: 0.1 s, 1.5 s, none.
+  zombies. With `tini`: 0.1 s, 1.3 s, none.
 - **`imagePullPolicy: Never`.** The image exists only on the nodes. `Never`
   fails at once with a clear reason if it was not loaded; `IfNotPresent` would
   ask Docker Hub and end in `ImagePullBackOff`.
@@ -136,7 +136,7 @@ provider's major version because this behaviour belongs to it.
 The exact bytes EC2 would deliver, on a NoCloud seed under QEMU, observed over
 the network:
 
-- cloud-init finishes `done` with no error (about 45 s);
+- cloud-init finishes `done` with no error, in under a minute;
 - the app answers `hello from intern-task` from outside the VM;
 - a second listener started inside the VM on another port is not reachable
   from outside, and neither is SSH;
