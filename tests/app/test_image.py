@@ -87,3 +87,30 @@ def test_a29_first_response_is_prompt(image_tag, image_port, subject, metrics):
     median = statistics.median(times)
     metrics.record("startup_seconds", median, "s")
     assert median < 2, f"Expected a first response within 2 s of docker run, saw a median of {median:.2f} s over {times}"
+
+
+# Only modules loaded from source count: frozen ones (io, os, ...) need no bytecode.
+UNCOMPILED = """import importlib.machinery, importlib.util, os, sys
+before = set(sys.modules)
+import http.server
+missing = []
+for name in sorted(set(sys.modules) - before):
+    spec = sys.modules[name].__spec__
+    if spec and isinstance(spec.loader, importlib.machinery.SourceFileLoader):
+        if not os.path.exists(importlib.util.cache_from_source(spec.origin)):
+            missing.append(name)
+print(" ".join(missing))
+"""
+
+
+@pytest.mark.excellence
+def test_a30_imports_are_precompiled(built, image_tag):
+    built()
+    # Read-only and -B: nothing this check runs can write the bytecode it looks for.
+    seen = docker.cli("run", "--rm", "--label", docker.OWNER, "--read-only", "--entrypoint", "python",
+                      image_tag, "-B", "-c", UNCOMPILED)
+    missing = seen.stdout.split()
+    assert not missing, (
+        f"Expected bytecode in the image for every module the app imports, {len(missing)} are compiled "
+        f"again at each start: {' '.join(missing[:8])}"
+    )

@@ -95,7 +95,7 @@
 - id: T7
   source: terraform
   text: That port is whatever intern-task-app's Dockerfile says it is, not a free choice.
-  tests: [t32, t56, t22]
+  tests: [t32, t56, t22, t48]
 - id: T8
   source: terraform
   text: Re-running plan after an unrelated change must not show the instance needing replacement because of user_data.
@@ -145,8 +145,8 @@
 - id: R1
   source: review
   text: app_port changes the mapping, but the image still listens on 8080. Please check with app_port=9090.
-  tests: [t32, t56]
-  note: Here the port is not a variable at all; it follows the Dockerfile. t32 changes the Dockerfile's port and checks that the security group, firewall, container and output all follow.
+  tests: [t32, t56, t48]
+  note: Here the port is not a variable at all; it follows the Dockerfile. t32 changes the Dockerfile's port and checks that the security group, firewall, container and output all follow; t48 does it against an applied state and checks the running instance is replaced rather than left on the old port.
 - id: R2
   source: review
   text: Docker-published ports can bypass UFW's INPUT rules. Please verify that the intended host filtering is enforced.

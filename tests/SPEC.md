@@ -68,6 +68,7 @@ as `intern-task-app:<slug>` from the subject's Dockerfile:
 | a27 | excellence | layer cache: after appending a comment to a *copy* of `app/app.py`, a rebuild re-runs at most 2 steps (parse `--progress=plain`: count steps not marked `CACHED`) |
 | a28 | excellence | image size is at most the base image size + 5 MB |
 | a29 | excellence | first response within 2 s of `docker run` (median of 5 starts, asked from the host every 10 ms). Nothing slow, such as an install, may run at start |
+| a30 | excellence | the image ships bytecode for the standard-library modules the app imports: in a read-only container started from the image, each of them has its cached `.pyc`. The official Python images ship none and a non-root or read-only container cannot write one, so without it every start compiles them again (about 80 ms measured) |
 
 Metrics to record (no assertion on absolute time; machines differ):
 `build_cold_seconds` (`--no-cache`, base already pulled), `build_warm_seconds`
@@ -142,6 +143,8 @@ non-null values otherwise); `schema_version` comes from
 | t45 | reviewer   | the module ships its own stateful test of this requirement: a `.tftest.hcl` that applies and then plans again, or a script under `tests/` that plans against a state. Asked for in review: a create-only plan does not verify it |
 | t46 | excellence | that shipped test can fail. It is run as submitted (must pass) and again on a copy where `ignore_changes` no longer covers `user_data` and `user_data_replace_on_change = true` (must fail, by its own verdict: a crash is inconclusive). A mock provider plans every change as an in-place update and can never show a replacement, so a test built on one only has teeth if it asserts on the attributes themselves |
 | t47 | contract   | SSH through the host firewall is off by default and, with `host_firewall_allows_ssh`, open to `ssh_cidr` only; the opted-in cloud-config authorises `ssh_public_key` and still passes the cloud-init schema |
+| t48 | excellence | against the applied state, the app's port changed in the Dockerfile: if the security group now opens the new port, the instance is planned for replacement. Otherwise the plan moves the security group and leaves the running host, its firewall and its container on the old port, and calls the instance unchanged. Found by an independent review of this answer |
+| t49 | contract   | against the applied state, turning `host_firewall_allows_ssh` on plans the instance for replacement: the flag is read only at first boot, so on a running instance it would otherwise change nothing |
 
 Rendered `user_data` (decoded: base64, gzip, cloud-config `write_files`
 with `b64`/`gz+b64` encodings are all unpacked before analysis):

@@ -57,6 +57,14 @@
   expect: 'first response within'
   why: Something slow runs before the app at every start.
 
+- id: image-no-bytecode
+  file: intern-task-app/Dockerfile
+  find: '^RUN python -c "import http\.server"\n'
+  replace: ''
+  tests: "-k a30"
+  expect: 'compiled again at each start'
+  why: The standard library is compiled from source at every start.
+
 - id: image-no-dockerignore
   file: intern-task-app/.dockerignore
   delete_file: true
@@ -323,11 +331,19 @@
 
 - id: tf-no-rollout-path
   file: intern-task-terraform/terraform/compute.tf
-  find: '    replace_triggered_by = \[terraform_data\.bootstrap_revision\]\n'
+  find: '    replace_triggered_by = \[terraform_data\.bootstrap\]\n'
   replace: ''
   tests: "-k t44"
   expect: 'should replace EC2'
   why: There is no way left to roll out a new bootstrap.
+
+- id: tf-host-drift
+  file: intern-task-terraform/terraform/compute.tf
+  find: 'input = jsonencode\(merge\(local\.host, \{ revision = var\.bootstrap_revision \}\)\)'
+  replace: 'input = var.bootstrap_revision'
+  tests: "-k t48 or t49"
+  expect: 'running instance'
+  why: A new port or SSH setting moves the security group and leaves the running host behind.
 
 - id: tf-provisioner
   file: intern-task-terraform/terraform/compute.tf

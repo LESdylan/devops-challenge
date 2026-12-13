@@ -48,6 +48,31 @@ def test_t44_explicit_bootstrap_rollout(runner, scenario, tfvars, plan):
     assert set(actions) == {"create", "delete"}, "Changing bootstrap_revision should replace EC2, saw %s" % actions
 
 
+def replaced(change):
+    return set(change["actions"]) == {"create", "delete"}
+
+
+@case("excellence")
+def test_t48_port_change_reaches_the_host(runner, scenario, tfvars, image_port):
+    port = 18123 if image_port != 18123 else 18124
+    tf.change_port(scenario, port)
+    changed = runner.planned(scenario, tfvars)
+    if not [r for r in graph.ingress(changed) if "0.0.0.0/0" in r.sources and r.tcp(port)]:
+        return  # The security group does not follow the Dockerfile, so it cannot part from the host either.
+    change = graph.instance(changed)["change"]
+    assert replaced(change), (
+        "The security group moves to port %d but the running instance does not: its firewall and container stay "
+        "on %d while the plan calls it %s" % (port, image_port, change["actions"]))
+
+
+@case("excellence", contract=True)
+def test_t49_ssh_opt_in_reaches_the_host(runner, scenario, tfvars):
+    change = graph.instance(runner.planned(scenario, dict(tfvars, host_firewall_allows_ssh="true")))["change"]
+    assert replaced(change), (
+        "host_firewall_allows_ssh is read only at first boot, yet turning it on plans %s for the running instance"
+        % change["actions"])
+
+
 @case("reviewer")
 def test_t45_ships_a_stateful_replacement_test(workdir):
     assert tf.shipped_test(workdir), (
