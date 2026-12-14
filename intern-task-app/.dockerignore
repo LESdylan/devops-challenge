@@ -1,0 +1,3 @@
+# Allow-list: the build needs one file, so the context is one file.
+*
+!app/app.py
