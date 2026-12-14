@@ -192,7 +192,10 @@ than the author, and one of them is a real review.
 stateful test and no ordering), so **these scores do not predict the
 maintainers' verdict**. What #5 has is a short description and a module that
 is easy to read. I took that as a constraint on this answer: the write-up was
-cut to what a reviewer can check in a few minutes.
+cut to what a reviewer can check in a few minutes, and split like #4 and #5
+into one pull request per task, as each task's README asks and as about half
+the authors did (the second branch starts from the first, since the module
+builds the app's Dockerfile).
 
 One real disagreement with #5: it opens port 22 in the host firewall, and the
 VM boot confirms SSH answers there. The README says the firewall should leave

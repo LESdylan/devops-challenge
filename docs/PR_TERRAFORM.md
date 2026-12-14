@@ -1,56 +1,20 @@
-# Containerise the app, provision the instance that runs it, repair the Terraform CI
+# intern-task-terraform: EC2 module that runs the app, and the CI pipeline fixed
 
-Both tasks in one branch, because the Terraform module builds the first task's
-Dockerfile. The diff only touches `intern-task-app/`, `intern-task-terraform/`
-and the one workflow file.
+This branch starts from my intern-task-app branch, because the module builds
+that task's Dockerfile. Its first two commits are that PR; this one is the
+last two: the module, then the workflow.
 
 ## What I ran
 
 ```bash
-cd intern-task-app
-docker build -t intern-task-app:local .
-kind create cluster --name intern-task
-kind load docker-image intern-task-app:local --name intern-task
-kubectl apply -f k8s/ && kubectl rollout status deployment/intern-task-app --timeout=60s
-#   deployment "intern-task-app" successfully rolled out      (about 6 s)
-kubectl port-forward svc/intern-task-app 8080:80 &
-curl -sf localhost:8080/healthz   # ok
-curl -sf localhost:8080/          # hello from intern-task
-
-cd ../intern-task-terraform/terraform
+cd intern-task-terraform/terraform
 export AWS_ACCESS_KEY_ID=fake AWS_SECRET_ACCESS_KEY=fake AWS_DEFAULT_REGION=us-east-1
 terraform fmt -check -recursive && terraform init && terraform validate
 terraform plan -var ssh_cidr=203.0.113.7/32   # Plan: 12 to add
 sh tests/replacement.sh                       # re-plans against an applied state, output below
 ```
 
-## Task 1: the app
-
-- **Base image:** `python:3.14-alpine`, pinned by digest. The app is one file
-  on the standard library, so nothing has to compile against musl. The image
-  is 19 MB, against 43 MB for the same app on `python:3.14-slim`
-  (`docker image inspect` on a GitHub runner).
-- **PID 1 is `tini`.** Python as PID 1 ignores SIGTERM and never reaps
-  orphans. I measured both: `docker stop` took 10 s and ended in a kill, a pod
-  took its whole grace period to go, and 5 of 5 orphaned processes stayed as
-  zombies. With `tini`: 0.1 s, 1.3 s, none.
-- **`imagePullPolicy: Never`.** The image exists only on the nodes. `Never`
-  fails at once with a clear reason if it was not loaded; `IfNotPresent` would
-  ask Docker Hub and end in `ImagePullBackOff`.
-- **Probes** both hit `/healthz`. The server handles one request at a time, so
-  a stuck handler stops it answering. I froze the process in a kind node to
-  check: the pod left the Service and was restarted 34 s after it froze.
-- **Port 8080**, set in the Dockerfile. The Deployment sets `PORT` next to its
-  `containerPort`; probes and Service use the port by name.
-
-Nice-to-haves: non-root (numeric UID, so `runAsNonRoot` can verify it), requests
-and limits, read-only root, no capabilities. The image also carries bytecode
-for what the app imports: the base ships none, and a read-only container
-cannot write any, so each start compiled 60 modules again (80 ms).
-**No multi-stage build**: nothing is compiled, so there is no build stage to
-discard.
-
-## Task 2a: what was wrong with the pipeline
+## The pipeline: what was wrong
 
 Two structural faults. Neither turned the check red.
 
@@ -68,7 +32,7 @@ Beyond those, by judgement rather than repair: the path filter now includes
 the workflow file and the app files the module embeds; the token is read-only;
 actions are pinned to a commit. It still runs only `fmt` and `validate`.
 
-## Task 2b: the Terraform module
+## The Terraform module
 
 - **It runs the real app.** cloud-init embeds `intern-task-app/Dockerfile` and
   `app/app.py` byte for byte, builds them with the README's command, and runs
@@ -80,10 +44,12 @@ actions are pinned to a commit. It still runs only `fmt` and `validate`.
   default route to it, the route table association, and a public address. The
   instance depends on the route and association, since cloud-init needs the
   internet on its only run.
-- **Security group:** tcp/22 from `ssh_cidr` (no default, validated, `/0`
-  refused) and the app port from anywhere. Outbound is open: the bootstrap
-  needs package mirrors and a registry, and I did not want to guess a port
-  list I cannot test without AWS.
+- **Security group:** tcp/22 from `ssh_cidr` and the app port from anywhere.
+  `ssh_cidr` has no default and is validated; the whole internet is refused
+  however it is written (`0.0.0.0/00` parses as `/0`, so the check reads the
+  parsed mask, not the text). Outbound is open: the bootstrap needs package
+  mirrors and a registry, and I did not want to guess a port list I cannot
+  test without AWS.
 - **Host firewall:** `ufw`, default deny, the app port allowed. The container
   uses the host network, because a port published through Docker's bridge is
   NATed before `ufw` and would skip its rules.
@@ -102,8 +68,11 @@ machine.
 cloud-init runs `user_data` once, at first boot, so a later `user_data`
 cannot reach a running instance. Replacing it on every difference destroys
 the machine for an edit to a comment; updating it in place stops and starts
-it for a script that will not run again. So differences are ignored, and the
-instance is replaced only for what the rest of the plan depends on:
+it for a script that will not run again. `ignore_changes` exists for arguments
+that only matter at creation, or that something outside Terraform changes;
+`replace_triggered_by` exists to tie a resource's life to a change elsewhere.
+Together: differences are ignored, and the instance is replaced only for what
+the rest of the plan depends on:
 
 - the port and the SSH settings, because the security group follows them,
   and a group on the new port in front of a host on the old one would be
