@@ -111,7 +111,7 @@
 - id: T11
   source: terraform
   text: The SSH CIDR is a variable, not hardcoded, and has no default; 0.0.0.0/0 on SSH is a fail.
-  tests: [t21, t23]
+  tests: [t21, t23, t25]
 - id: T12
   source: terraform
   text: Outputs; the instance's public IP and the app's port.

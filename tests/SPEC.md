@@ -118,6 +118,7 @@ or `ip` gets `203.0.113.7/32`, anything else a plausible string.
 | t21 | required   | the tcp/22 rule's source is exactly the supplied CIDR, comes from a variable, and that variable has no default |
 | t22 | required   | the app rule is open to `0.0.0.0/0` on `host_port` only |
 | t23 | excellence | setting the SSH variable to `0.0.0.0/0` is rejected at plan time (validation) |
+| t25 | excellence | the whole internet written another way (`0.0.0.0/00`) is rejected too: Terraform reads it as `/0` |
 | t24 | excellence | a malformed CIDR (`not-a-cidr`) is rejected at plan time |
 | t30 | required   | an output exposes the instance public IP; an output equals `host_port` |
 | t31 | required   | the AMI comes from a variable that has a default |

@@ -104,6 +104,13 @@ def test_t23_reject_world_ssh(runner, initialized, tfvars, plan):
 
 
 @case("excellence")
+def test_t25_reject_world_ssh_in_another_spelling(runner, initialized, tfvars, plan):
+    # Parsed as /0 by Terraform and planned as such, but a check on the text
+    # ("ends with /0") lets it through.
+    rejects(runner, initialized, tfvars, plan, "0.0.0.0/00")
+
+
+@case("excellence")
 def test_t24_reject_malformed_ssh(runner, initialized, tfvars, plan):
     rejects(runner, initialized, tfvars, plan, "not-a-cidr")
 
