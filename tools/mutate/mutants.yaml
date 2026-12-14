@@ -281,11 +281,19 @@
 
 - id: tf-world-cidr-accepted
   file: intern-task-terraform/terraform/variables.tf
-  find: '  validation \{\n    condition     = !endswith\(var\.ssh_cidr, "/0"\)\n    error_message = "[^"]*"\n  \}\n'
+  find: '  validation \{\n    condition     = try\(cidrnetmask\(var\.ssh_cidr\) != "0\.0\.0\.0", true\)\n    error_message = "[^"]*"\n  \}\n'
   replace: ''
   tests: "-k t23"
   expect: 'reject ''0.0.0.0/0'''
   why: ssh_cidr = 0.0.0.0/0 is accepted.
+
+- id: tf-world-cidr-read-as-text
+  file: intern-task-terraform/terraform/variables.tf
+  find: 'try\(cidrnetmask\(var\.ssh_cidr\) != "0\.0\.0\.0", true\)'
+  replace: '!endswith(var.ssh_cidr, "/0")'
+  tests: "-k t25"
+  expect: 'reject ''0.0.0.0/00'''
+  why: The whole-internet check reads the text, so 0.0.0.0/00 passes it.
 
 - id: tf-garbage-cidr-accepted
   file: intern-task-terraform/terraform/variables.tf

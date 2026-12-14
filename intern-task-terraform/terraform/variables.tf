@@ -7,8 +7,10 @@ variable "ssh_cidr" {
     error_message = "ssh_cidr must be a valid IPv4 CIDR such as 203.0.113.7/32."
   }
 
+  # On the parsed mask, not the text: 0.0.0.0/00 is the whole internet too.
+  # A value that does not parse is the check above's to refuse.
   validation {
-    condition     = !endswith(var.ssh_cidr, "/0")
+    condition     = try(cidrnetmask(var.ssh_cidr) != "0.0.0.0", true)
     error_message = "ssh_cidr must not be the whole internet. Give the address you connect from."
   }
 }
