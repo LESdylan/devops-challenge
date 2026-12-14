@@ -1,7 +1,7 @@
 # How this answer compares with the others
 
 Everything here is measured, and says where. The head-to-head numbers are from
-the `quality` workflow on this fork, run 49176600286 on commit `a55d2e7`
+the `quality` workflow on this fork, run 49193642197 on commit `9512a7a`
 (GitHub `ubuntu-latest`, amd64). To reproduce: `make compare`, then `make trace`.
 
 Submissions are named by their pull request number on
@@ -15,15 +15,15 @@ maintainer reviewed (#69) and the one a maintainer approved (#5).
 
 | Subject | required | reviewer | excellence |
 | --- | --- | --- | --- |
-| **ours** | 44/44 | 6/6 | 32/32 |
-| #150 | 44/44 | 6/6 | 25/32 |
-| #102 | 44/44 | 6/6 | 24/32 |
-| #156 | 44/44 | 6/6 | 23/32 |
-| #166 | 44/44 | 6/6 | 23/32 |
-| #93 | 44/44 | 6/6 | 19/32 |
-| #69 | 44/44 | 6/6 | 15/32 |
-| #5 | 44/44 | 4/6 | 15/32 |
-| #124 | 44/44 | 3/6 | 23/32 |
+| **ours** | 44/44 | 6/6 | 33/33 |
+| #102 | 44/44 | 6/6 | 25/33 |
+| #150 | 44/44 | 6/6 | 25/33 |
+| #156 | 44/44 | 6/6 | 24/33 |
+| #166 | 44/44 | 6/6 | 24/33 |
+| #93 | 44/44 | 6/6 | 20/33 |
+| #69 | 44/44 | 6/6 | 15/33 |
+| #5 | 44/44 | 4/6 | 15/33 |
+| #124 | 44/44 | 3/6 | 23/33 |
 
 - **required**: a sentence of one of the two READMEs. Five of these run on a
   real boot of the rendered `user_data` in a VM.
@@ -48,6 +48,7 @@ columns, and there is no test that a rival passes and this answer fails.
 | a44 | `kubectl delete pod` returns in under 6 s | all but #150 |
 | t32 | the port follows the Dockerfile: change it there and the security group, firewall and output move together | all but #150 |
 | t48 | a port change in the Dockerfile replaces the instance, when the security group follows that port (vacuous for a module whose group does not) | #150 |
+| t25 | the whole internet refused for SSH however it is written (`0.0.0.0/00` parses as `/0`) | #150, #69, #5, #124 |
 | t46 | the shipped no-replacement test fails once the protection is removed | #156, #93, #5, #124 (#69: Terraform crashed, inconclusive) |
 | t59 | the bootstrap asks the app on localhost before cloud-init reports success | #150, #102, #5, #124 |
 | a09 | hardened `securityContext` | #156, #93, #69, #5 |
@@ -72,32 +73,32 @@ columns, and there is no test that a rival passes and this answer fails.
 | Metric | ours | best rival | rivals' range |
 | --- | --- | --- | --- |
 | image size | **18.9 MB** | 43.3 MB | 43.3 to 53.8 MB |
-| `docker stop` | **0.09 s** | 0.28 s (#150) | 10.1 to 10.5 s for the other seven |
+| `docker stop` | **0.06 s** | 0.13 s (#150) | 10.1 s for the other seven |
 | zombies left of 5 orphans | **0** | 5 | 5 for all eight |
-| start until first response | **0.23 s** | 0.34 s (#102) | 0.34 to 0.48 s |
-| hung process detected and restarted | **38.2 s** | 53.0 s | 53.0 to 58.3 s |
-| VM reboot until the app answers | **13.3 s** | 14.2 s (#150) | 23.0 to 24.4 s for the other seven |
-| pod deletion | 3.07 s | **0.84 s** (#150) | 30.9 to 32.9 s for the other seven |
-| rollout to Ready | 1.55 s | **0.97 s** (#102) | 0.97 to 6.42 s |
-| VM first boot until the app answers | 53.0 s | **44.0 s** (#150) | 44.0 to 51.4 s |
-| build, nothing cached | 1.38 s | **0.42 s** | 0.42 to 0.97 s |
-| build after an app edit | 1.61 s | **0.23 s** | 0.23 to 0.96 s |
+| start until first response | **0.16 s** | 0.26 s (#102) | 0.26 to 0.29 s |
+| hung process detected and restarted | **38.7 s** | 53.3 s | 53.3 to 55.6 s |
+| rollout to Ready | **0.84 s** | 5.57 s (#124) | 5.6 to 6.5 s |
+| pod deletion | 2.65 s | **0.87 s** (#150) | 30.9 to 32.6 s for the other seven |
+| VM reboot until the app answers | 14.2 s | **14.1 s** (#150) | 23.2 to 24.0 s for the other seven |
+| VM first boot until the app answers | 46.1 s | **37.3 s** (#150) | 37.3 to 44.8 s |
+| build, nothing cached | 0.96 s | **0.17 s** | 0.17 to 0.29 s |
+| build after an app edit | 0.19 s | **0.16 s** | 0.16 to 0.17 s |
 | rendered `user_data` | 5.2 kB | **2.3 kB** | 2.3 to 3.5 kB |
 
 **Where others are ahead, and why I left it:**
 
-- *Builds, about 1 s slower.* The image installs `tini` from Alpine's
-  repository and compiles the imported modules; the others only copy a file.
-  Those two steps buy the 10 s on every stop, the reaped zombies and the
-  fastest start of the nine. The slower build after an app edit (1.6 s) is
-  not explained by the Dockerfile, where the edit only invalidates the last
-  `COPY`; the previous run measured 0.31 s against 0.29 s, so I read it as
-  runner noise rather than a cost.
-- *Pod deletion, 3 s against 0.8 s for #150.* Both end on SIGTERM, against
-  31 s for everyone else; the previous run had 1.3 s against 1.1 s. At this
+- *Build with nothing cached, 0.7 s slower.* The image installs `tini` from
+  Alpine's repository and compiles the imported modules; the others only copy
+  a file. Those two steps buy the 10 s on every stop, the reaped zombies and
+  the fastest start of the nine. After an app edit the builds are level
+  (0.19 s against 0.16 s; one earlier run showed 1.6 s, which this one did
+  not repeat).
+- *Pod deletion, 2.7 s against 0.9 s for #150.* Both end on SIGTERM, against
+  31 s for everyone else; an earlier run had 1.3 s against 1.1 s. At this
   scale the difference is the kubelet's timing, not the image.
-- *Rollout.* Between 1 and 6.4 s for all nine; it depends on where the first
-  readiness probe falls in its 5 s period, so it ranks nothing.
+- *Rollout.* Between 0.8 and 6.5 s across runs for everyone; it depends on
+  where the first readiness probe falls in its 5 s period, so it ranks
+  nothing.
 - *`user_data` twice the size.* It carries the firewall opt-in, the build
   retry and the self-check. It is a third of the 16 kB limit, and the plan
   fails with a clear message if it ever goes over.

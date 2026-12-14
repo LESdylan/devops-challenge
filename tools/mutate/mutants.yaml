@@ -648,8 +648,8 @@
 
 - id: ci-floating-action
   file: .github/workflows/intern-task-terraform-ci.yml
-  find: 'actions/checkout@[0-9a-f]{40} # v4\.4\.0'
-  replace: 'actions/checkout@v4'
+  find: 'actions/checkout@[0-9a-f]{40} # v[0-9.]+'
+  replace: 'actions/checkout@v7'
   tests: "-k c09"
   expect: 'immutable action commit'
   why: A third-party action is referenced by a tag that can be moved.
