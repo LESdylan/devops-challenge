@@ -1,8 +1,8 @@
 # intern-task-terraform: EC2 module that runs the app, and the CI pipeline fixed
 
 This branch starts from my intern-task-app branch, because the module builds
-that task's Dockerfile. Its first two commits are that PR; this one is the
-last two: the module, then the workflow.
+that task's Dockerfile. Its first two commits are that pull request; this one
+adds the last two, the module and then the workflow.
 
 ## What I ran
 
@@ -20,8 +20,9 @@ Two structural faults. Neither turned the check red.
 
 1. **It validated nothing.** With no working directory, `terraform validate`
    ran at the repository root, which has no `.tf` file, and reported success.
-   I confirmed it: the original workflow still passes with a broken `.tf` in
-   the module.
+   I confirmed it: the original workflow still passes with a `.tf` in the
+   module that references an undeclared resource. (`fmt -check -recursive`
+   does reach the module, so a syntax error would fail; nothing else would.)
 2. **It never ran `terraform init`.** Pointed at the module, `validate` fails
    for lack of the provider schema. Added with `-backend=false`.
 
@@ -57,7 +58,8 @@ actions are pinned to a commit. It still runs only `fmt` and `validate`.
 One place where the brief pulls two ways: SSH is in the security group, but
 the host firewall is to leave only the app port reachable. I followed the
 second literally, so SSH is closed on the host by default.
-`host_firewall_allows_ssh = true` opens it there too, to `ssh_cidr` only.
+`host_firewall_allows_ssh = true` opens it there too, to `ssh_cidr` only. To log
+in, set that and `ssh_public_key`, the key authorised for the sudo user.
 
 ### `user_data` and replacement
 
@@ -81,8 +83,10 @@ the rest of the plan depends on:
   app, whose source the module embeds.
 
 A plan from scratch cannot show any of this, so the module ships
-`tests/replacement.sh`. It plans against the state an apply would have left,
-with the real provider:
+`tests/replacement.sh`. It plans with the real provider against
+`tests/fixtures/applied-state.json`, a synthetic state: what an apply would
+have recorded, generated from this module's own plan, with made-up ids. Its
+first case fails if the module's resources change and the fixture is stale.
 
 ```
 ok    nothing changed                       the instance is not in the plan
@@ -138,5 +142,5 @@ reads "must be replaced".
 
 </details>
 
-The tests behind these claims, the VM boot included, are on the `solution`
-branch of my fork, outside this PR.
+The VM boot and the measurements come from a test suite I kept outside this
+PR; I can share it if it helps.

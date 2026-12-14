@@ -46,5 +46,5 @@ container cannot write any, so each start compiled 60 modules again (80 ms).
 **No multi-stage build**: nothing is compiled, so there is no build stage to
 discard.
 
-The tests behind these measurements are on the `solution` branch of my fork,
-outside this PR.
+The measurements come from a test suite I kept outside this PR; I can share
+it if it helps.

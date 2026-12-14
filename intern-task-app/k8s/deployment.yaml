@@ -29,8 +29,9 @@ spec:
       containers:
         - name: app
           image: intern-task-app:local
-          # The image is loaded into the nodes, never pushed. Never makes a
-          # missing image fail at once instead of asking a registry for it.
+          # The image is loaded into the nodes and pushed nowhere. With Never,
+          # a missing image fails at once instead of being looked up in a
+          # registry that does not have it.
           imagePullPolicy: Never
           env:
             - name: PORT

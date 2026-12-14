@@ -2,8 +2,10 @@
 # What does a change do to an instance that already exists?
 #
 # A from-scratch plan cannot say, and there is no AWS account to apply to. So
-# this starts from tests/fixtures/applied-state.json, the state an apply of
-# this module would have left, and plans against it with the real provider.
+# this starts from tests/fixtures/applied-state.json, a synthetic state: what
+# an apply of this module would have recorded, generated from its own plan,
+# with made-up ids. It plans against it with the real provider. When the
+# module's resources change the fixture is stale, and the first case fails.
 # -refresh=false keeps Terraform from asking AWS about resources that exist
 # only in that file.
 #

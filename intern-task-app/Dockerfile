@@ -17,10 +17,9 @@ RUN apk add --no-cache 'tini=~0.19'
 # compiles the 60 standard-library modules the app imports (80 ms measured).
 RUN python -c "import http.server"
 
-# The image's port. The Terraform module reads it from this line; the
-# Deployment sets PORT itself, next to its containerPort. Not the app's
-# default 5000: macOS keeps that port busy, and the README already runs the
-# image on 8080.
+# The image's port, 8080 rather than the app's default 5000 because the
+# README runs the image on 8080. The Deployment sets PORT itself, next to
+# its containerPort, and the Terraform task reads the port from this line.
 ENV PORT=8080
 EXPOSE ${PORT}
 
