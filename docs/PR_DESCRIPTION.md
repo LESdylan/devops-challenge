@@ -28,7 +28,7 @@ sh tests/replacement.sh                       # re-plans against an applied stat
 
 - **Base image:** `python:3.14-alpine`, pinned by digest. The app is one file
   on the standard library, so nothing has to compile against musl. The image
-  is 18 MB, against 43 MB for the same app on `python:3.14-slim`
+  is 19 MB, against 43 MB for the same app on `python:3.14-slim`
   (`docker image inspect` on a GitHub runner).
 - **PID 1 is `tini`.** Python as PID 1 ignores SIGTERM and never reaps
   orphans. I measured both: `docker stop` took 10 s and ended in a kill, a pod

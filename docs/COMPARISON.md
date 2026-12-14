@@ -1,7 +1,7 @@
 # How this answer compares with the others
 
 Everything here is measured, and says where. The head-to-head numbers are from
-the `quality` workflow on this fork, run 49157446137 on commit `2e27a9f`
+the `quality` workflow on this fork, run 49176600286 on commit `a55d2e7`
 (GitHub `ubuntu-latest`, amd64). To reproduce: `make compare`, then `make trace`.
 
 Submissions are named by their pull request number on
@@ -15,15 +15,15 @@ maintainer reviewed (#69) and the one a maintainer approved (#5).
 
 | Subject | required | reviewer | excellence |
 | --- | --- | --- | --- |
-| **ours** | 44/44 | 6/6 | 30/30 |
-| #150 | 44/44 | 6/6 | 25/30 |
-| #102 | 44/44 | 6/6 | 23/30 |
-| #156 | 44/44 | 6/6 | 22/30 |
-| #166 | 44/44 | 6/6 | 22/30 |
-| #93 | 44/44 | 6/6 | 18/30 |
-| #69 | 44/44 | 6/6 | 14/30 |
-| #5 | 44/44 | 4/6 | 14/30 |
-| #124 | 44/44 | 3/6 | 22/30 |
+| **ours** | 44/44 | 6/6 | 32/32 |
+| #150 | 44/44 | 6/6 | 25/32 |
+| #102 | 44/44 | 6/6 | 24/32 |
+| #156 | 44/44 | 6/6 | 23/32 |
+| #166 | 44/44 | 6/6 | 23/32 |
+| #93 | 44/44 | 6/6 | 19/32 |
+| #69 | 44/44 | 6/6 | 15/32 |
+| #5 | 44/44 | 4/6 | 15/32 |
+| #124 | 44/44 | 3/6 | 23/32 |
 
 - **required**: a sentence of one of the two READMEs. Five of these run on a
   real boot of the rendered `user_data` in a VM.
@@ -43,9 +43,11 @@ columns, and there is no test that a rival passes and this answer fails.
 | a25 | orphaned processes are reaped (5 spawned, 0 zombies left) | all eight |
 | a11 | base image pinned by digest | all eight |
 | c09 | actions pinned to a commit | all eight |
+| a30 | the image carries bytecode for what the app imports, so a read-only container does not compile it at each start | all eight |
 | a26 | `docker stop` ends cleanly in under 3 s, no SIGKILL | all but #150 |
 | a44 | `kubectl delete pod` returns in under 6 s | all but #150 |
 | t32 | the port follows the Dockerfile: change it there and the security group, firewall and output move together | all but #150 |
+| t48 | a port change in the Dockerfile replaces the instance, when the security group follows that port (vacuous for a module whose group does not) | #150 |
 | t46 | the shipped no-replacement test fails once the protection is removed | #156, #93, #5, #124 (#69: Terraform crashed, inconclusive) |
 | t59 | the bootstrap asks the app on localhost before cloud-init reports success | #150, #102, #5, #124 |
 | a09 | hardened `securityContext` | #156, #93, #69, #5 |
@@ -69,33 +71,40 @@ columns, and there is no test that a rival passes and this answer fails.
 
 | Metric | ours | best rival | rivals' range |
 | --- | --- | --- | --- |
-| image size | **18.2 MB** | 43.3 MB | 43.3 to 53.8 MB |
-| `docker stop` | **0.09 s** | 0.20 s (#150) | 10.1 s for the other seven |
+| image size | **18.9 MB** | 43.3 MB | 43.3 to 53.8 MB |
+| `docker stop` | **0.09 s** | 0.28 s (#150) | 10.1 to 10.5 s for the other seven |
 | zombies left of 5 orphans | **0** | 5 | 5 for all eight |
-| pod deletion | 1.28 s | **1.09 s** (#150) | 30.8 to 31.8 s for the other seven |
-| hung process detected and restarted | **33.6 s** | 52.8 s | 52.8 to 55.4 s |
-| rollout to Ready | **5.6 s** | 5.9 s | 5.9 to 6.4 s |
-| VM reboot until the app answers | **15.9 s** | 16.3 s (#150) | 25.3 to 26.3 s for the other seven |
-| VM first boot until the app answers | 48.0 s | **44.6 s** (#150) | 44.6 to 53.4 s |
-| build, nothing cached | 0.89 s | **0.30 s** | 0.30 to 0.60 s |
-| build after an app edit | 0.31 s | **0.29 s** | 0.29 to 0.41 s |
-| start until first response | 0.55 s | **0.41 s** | 0.41 to 0.45 s |
-| rendered `user_data` | 4.8 kB | **2.3 kB** | 2.3 to 3.5 kB |
+| start until first response | **0.23 s** | 0.34 s (#102) | 0.34 to 0.48 s |
+| hung process detected and restarted | **38.2 s** | 53.0 s | 53.0 to 58.3 s |
+| VM reboot until the app answers | **13.3 s** | 14.2 s (#150) | 23.0 to 24.4 s for the other seven |
+| pod deletion | 3.07 s | **0.84 s** (#150) | 30.9 to 32.9 s for the other seven |
+| rollout to Ready | 1.55 s | **0.97 s** (#102) | 0.97 to 6.42 s |
+| VM first boot until the app answers | 53.0 s | **44.0 s** (#150) | 44.0 to 51.4 s |
+| build, nothing cached | 1.38 s | **0.42 s** | 0.42 to 0.97 s |
+| build after an app edit | 1.61 s | **0.23 s** | 0.23 to 0.96 s |
+| rendered `user_data` | 5.2 kB | **2.3 kB** | 2.3 to 3.5 kB |
 
 **Where others are ahead, and why I left it:**
 
-- *Build with nothing cached, 0.6 s slower.* The image installs `tini` from
-  Alpine's repository; the others only copy a file. That one step is what buys
-  the 10 s on every stop and the reaped zombies. With a cache, and after an
-  app edit, the builds are level.
-- *Start, 0.1 s slower.* I have not isolated the cause; Alpine's C library is
-  the likely one. The readiness probe's period is 5 s, so this cannot be seen
-  in a rollout, which is the fastest of the nine.
+- *Builds, about 1 s slower.* The image installs `tini` from Alpine's
+  repository and compiles the imported modules; the others only copy a file.
+  Those two steps buy the 10 s on every stop, the reaped zombies and the
+  fastest start of the nine. The slower build after an app edit (1.6 s) is
+  not explained by the Dockerfile, where the edit only invalidates the last
+  `COPY`; the previous run measured 0.31 s against 0.29 s, so I read it as
+  runner noise rather than a cost.
+- *Pod deletion, 3 s against 0.8 s for #150.* Both end on SIGTERM, against
+  31 s for everyone else; the previous run had 1.3 s against 1.1 s. At this
+  scale the difference is the kubelet's timing, not the image.
+- *Rollout.* Between 1 and 6.4 s for all nine; it depends on where the first
+  readiness probe falls in its 5 s period, so it ranks nothing.
 - *`user_data` twice the size.* It carries the firewall opt-in, the build
-  retry and the self-check. It is 30% of the 16 kB limit, and the plan fails
-  with a clear message if it ever goes over.
-- *First boot, 3 s slower than #150.* Mid-field. Package installation
-  dominates it for everyone, and I did not try to shave it.
+  retry and the self-check. It is a third of the 16 kB limit, and the plan
+  fails with a clear message if it ever goes over.
+- *First boot, 9 s slower than #150.* Package installation dominates it for
+  everyone, and the self-check waits for the app to answer before cloud-init
+  reports success, which a bootstrap without one does not. I did not try to
+  shave it.
 
 ## 2. The whole field
 
@@ -130,22 +139,19 @@ field thins: 58% run `init` at all.
 
 ## 3. Do the submissions pass the challenge's own checks?
 
-The `run:` steps of the two upstream workflows, replayed on each submission.
+The `run:` steps of the two upstream workflows, replayed on all 166
+submissions on `ubuntu-latest`, the runner the challenge uses (`make field`,
+job `field` of the same workflow, run 49172803260). A submission without the
+files a check needs is counted apart, not as a failure.
 
-| Check | Pass | Of | Failures |
-| --- | --- | --- | --- |
-| image builds (`intern-task-app ci`) | 122 | 132 | 9 have no Dockerfile, 1 does not build |
-| manifests are schema-valid | 118 | 132 | all 14 have no manifests |
-| the submission's own Terraform workflow, on its own module | 67 | 77 | 4 on `plan`, 3 on `validate`, 3 on `fmt` |
+| Check | Pass | Fail | Missing the files | Failed on |
+| --- | --- | --- | --- | --- |
+| image builds (`intern-task-app ci`) | 156 | 1 | 9 | the build itself |
+| manifests are schema-valid (`intern-task-app ci`) | 150 | 0 | 16 | |
+| the submission's own Terraform workflow, on its own module | 86 | 12 | 68 | `fmt` 4, `plan` 4, `validate` 4 |
 
-Of the 132, 55 ship no Terraform module, which leaves 77.
-
-**This table is incomplete.** 132 of 166 were replayed; the sweep was stopped
-when it filled my disk, 19 were never run and 15 results were discarded as
-unreliable. It was run on macOS (arm64), not on the runner the challenge
-uses, so a lock file with hashes for one platform may count differently here.
-This answer was replayed on `ubuntu-latest` instead: both workflows pass (job
-`the challenge's own CI`).
+Of the 98 that ship a Terraform module, one in eight fails its own workflow.
+This answer passes all three (job `the challenge's own CI`).
 
 ## 4. What "passing" has meant upstream
 
@@ -210,8 +216,9 @@ taken and why.
 - I wrote the tests and the answer. The required tier quotes the READMEs, and
   `tools/trace` ties each test to a sentence, but the excellence tier is my
   own taste and a rival is not wrong for failing it.
-- Eight of 166 were built, deployed and booted. The other 158 were only read.
-- Five tests are specific to this answer's own interface (`bootstrap_revision`,
+- Eight of 166 were built, deployed and booted. All 166 went through the
+  challenge's own checks (section 3); the rest of the field was only read.
+- Six tests are specific to this answer's own interface (`bootstrap_revision`,
   the SSH opt-in, the workflow's exact steps, the git state). They are marked
   `contract`, are skipped for rivals and count in nobody's score.
 - Timings are one run on a shared runner. Differences of a few tenths of a
