@@ -1,0 +1,498 @@
+{
+  "lineage": "4b997d83-afce-5017-b632-e66f94f1359b",
+  "outputs": {},
+  "resources": [
+    {
+      "instances": [
+        {
+          "attributes": {
+            "arn": "arn:aws:ec2:us-east-1:123456789012:vpc/vpc-05a33ffb5cc3443a7",
+            "assign_generated_ipv6_cidr_block": null,
+            "cidr_block": "10.0.0.0/16",
+            "default_network_acl_id": "",
+            "default_route_table_id": "",
+            "default_security_group_id": "",
+            "dhcp_options_id": "",
+            "enable_dns_hostnames": true,
+            "enable_dns_support": true,
+            "enable_network_address_usage_metrics": false,
+            "id": "vpc-05a33ffb5cc3443a7",
+            "instance_tenancy": "default",
+            "ipv4_ipam_pool_id": null,
+            "ipv4_netmask_length": null,
+            "ipv6_association_id": "",
+            "ipv6_cidr_block": "",
+            "ipv6_cidr_block_network_border_group": "",
+            "ipv6_ipam_pool_id": null,
+            "ipv6_netmask_length": null,
+            "main_route_table_id": "",
+            "network_firewall_association": [],
+            "owner_id": "",
+            "region": "us-east-1",
+            "tags": {
+              "Name": "intern-task-app"
+            },
+            "tags_all": {
+              "ManagedBy": "terraform",
+              "Name": "intern-task-app",
+              "Project": "intern-task-app"
+            }
+          },
+          "schema_version": 1
+        }
+      ],
+      "mode": "managed",
+      "name": "this",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "type": "aws_vpc"
+    },
+    {
+      "instances": [
+        {
+          "attributes": {
+            "id": "a7c0e663-c010-539b-8c78-878b8a983130",
+            "input": {
+              "type": "string",
+              "value": "{\"admin_user\":\"deploy\",\"app_port\":8080,\"revision\":\"1\",\"ssh_cidr\":null,\"ssh_public_key\":null}"
+            },
+            "output": {
+              "type": "string",
+              "value": "{\"admin_user\":\"deploy\",\"app_port\":8080,\"revision\":\"1\",\"ssh_cidr\":null,\"ssh_public_key\":null}"
+            },
+            "triggers_replace": null
+          },
+          "schema_version": 0
+        }
+      ],
+      "mode": "managed",
+      "name": "bootstrap",
+      "provider": "provider[\"terraform.io/builtin/terraform\"]",
+      "type": "terraform_data"
+    },
+    {
+      "instances": [
+        {
+          "attributes": {
+            "arn": "arn:aws:ec2:us-east-1:123456789012:internet-gateway/igw-1c958cef735f20eb4",
+            "id": "igw-1c958cef735f20eb4",
+            "owner_id": "",
+            "region": "us-east-1",
+            "tags": {
+              "Name": "intern-task-app"
+            },
+            "tags_all": {
+              "ManagedBy": "terraform",
+              "Name": "intern-task-app",
+              "Project": "intern-task-app"
+            },
+            "timeouts": null,
+            "vpc_id": "vpc-05a33ffb5cc3443a7"
+          },
+          "schema_version": 0
+        }
+      ],
+      "mode": "managed",
+      "name": "this",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "type": "aws_internet_gateway"
+    },
+    {
+      "instances": [
+        {
+          "attributes": {
+            "arn": "arn:aws:ec2:us-east-1:123456789012:route-table/rtb-a0e1a2f39b272aa42",
+            "id": "rtb-a0e1a2f39b272aa42",
+            "owner_id": "",
+            "propagating_vgws": [],
+            "region": "us-east-1",
+            "route": [],
+            "tags": {
+              "Name": "intern-task-app-public"
+            },
+            "tags_all": {
+              "ManagedBy": "terraform",
+              "Name": "intern-task-app-public",
+              "Project": "intern-task-app"
+            },
+            "timeouts": null,
+            "vpc_id": "vpc-05a33ffb5cc3443a7"
+          },
+          "schema_version": 0
+        }
+      ],
+      "mode": "managed",
+      "name": "public",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "type": "aws_route_table"
+    },
+    {
+      "instances": [
+        {
+          "attributes": {
+            "arn": "arn:aws:ec2:us-east-1:123456789012:security-group/sg-f4e14e106d7ef9900",
+            "description": "SSH from one CIDR, the app port from anywhere, nothing else in.",
+            "egress": [],
+            "id": "sg-f4e14e106d7ef9900",
+            "ingress": [],
+            "name": "intern-task-app",
+            "name_prefix": "",
+            "owner_id": "",
+            "region": "us-east-1",
+            "revoke_rules_on_delete": false,
+            "tags": {
+              "Name": "intern-task-app"
+            },
+            "tags_all": {
+              "ManagedBy": "terraform",
+              "Name": "intern-task-app",
+              "Project": "intern-task-app"
+            },
+            "timeouts": null,
+            "vpc_id": "vpc-05a33ffb5cc3443a7"
+          },
+          "schema_version": 1
+        }
+      ],
+      "mode": "managed",
+      "name": "app",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "type": "aws_security_group"
+    },
+    {
+      "instances": [
+        {
+          "attributes": {
+            "arn": "arn:aws:ec2:us-east-1:123456789012:subnet/subnet-f9c78bd6c01a0771f",
+            "assign_ipv6_address_on_creation": false,
+            "availability_zone": "",
+            "availability_zone_id": "",
+            "cidr_block": "10.0.0.0/24",
+            "customer_owned_ipv4_pool": null,
+            "enable_dns64": false,
+            "enable_lni_at_device_index": null,
+            "enable_resource_name_dns_a_record_on_launch": false,
+            "enable_resource_name_dns_aaaa_record_on_launch": false,
+            "id": "subnet-f9c78bd6c01a0771f",
+            "ipv4_ipam_pool_id": null,
+            "ipv4_netmask_length": null,
+            "ipv6_cidr_block": "",
+            "ipv6_cidr_block_association_id": "",
+            "ipv6_ipam_pool_id": null,
+            "ipv6_native": false,
+            "ipv6_netmask_length": null,
+            "map_customer_owned_ip_on_launch": null,
+            "map_public_ip_on_launch": true,
+            "network_firewall_connectivity_type": "",
+            "outpost_arn": null,
+            "owner_id": "",
+            "private_dns_hostname_type_on_launch": "",
+            "region": "us-east-1",
+            "tags": {
+              "Name": "intern-task-app-public"
+            },
+            "tags_all": {
+              "ManagedBy": "terraform",
+              "Name": "intern-task-app-public",
+              "Project": "intern-task-app"
+            },
+            "timeouts": null,
+            "vpc_id": "vpc-05a33ffb5cc3443a7"
+          },
+          "schema_version": 1
+        }
+      ],
+      "mode": "managed",
+      "name": "public",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "type": "aws_subnet"
+    },
+    {
+      "instances": [
+        {
+          "attributes": {
+            "carrier_gateway_id": null,
+            "core_network_arn": null,
+            "destination_cidr_block": "0.0.0.0/0",
+            "destination_ipv6_cidr_block": null,
+            "destination_prefix_list_id": null,
+            "egress_only_gateway_id": null,
+            "gateway_id": "igw-1c958cef735f20eb4",
+            "id": "test-d29b8c4366a7babbc",
+            "igw_firewall": [],
+            "instance_id": "",
+            "instance_owner_id": "",
+            "local_gateway_id": null,
+            "nat_gateway_id": null,
+            "network_interface_id": "",
+            "odb_network_arn": null,
+            "origin": "",
+            "region": "us-east-1",
+            "route_table_id": "rtb-a0e1a2f39b272aa42",
+            "state": "",
+            "timeouts": null,
+            "transit_gateway_id": null,
+            "vpc_endpoint_id": null,
+            "vpc_peering_connection_id": null
+          },
+          "schema_version": 0
+        }
+      ],
+      "mode": "managed",
+      "name": "internet",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "type": "aws_route"
+    },
+    {
+      "instances": [
+        {
+          "attributes": {
+            "gateway_id": null,
+            "id": "rtbassoc-eec40323a63d4e2de",
+            "region": "us-east-1",
+            "route_table_id": "rtb-a0e1a2f39b272aa42",
+            "subnet_id": "subnet-f9c78bd6c01a0771f",
+            "timeouts": null
+          },
+          "schema_version": 0
+        }
+      ],
+      "mode": "managed",
+      "name": "public",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "type": "aws_route_table_association"
+    },
+    {
+      "instances": [
+        {
+          "attributes": {
+            "arn": "arn:aws:ec2:us-east-1:123456789012:vpc-security-group-egress-rule/sgr-9a70772a822bd5ed7",
+            "cidr_ipv4": "0.0.0.0/0",
+            "cidr_ipv6": null,
+            "description": "Outbound, for packages and image layers",
+            "from_port": null,
+            "id": "sgr-9a70772a822bd5ed7",
+            "ip_protocol": "-1",
+            "prefix_list_id": null,
+            "referenced_security_group_id": null,
+            "region": "us-east-1",
+            "security_group_id": "sg-f4e14e106d7ef9900",
+            "security_group_rule_id": "",
+            "tags": null,
+            "tags_all": {
+              "ManagedBy": "terraform",
+              "Project": "intern-task-app"
+            },
+            "to_port": null
+          },
+          "schema_version": 0
+        }
+      ],
+      "mode": "managed",
+      "name": "all",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "type": "aws_vpc_security_group_egress_rule"
+    },
+    {
+      "instances": [
+        {
+          "attributes": {
+            "arn": "arn:aws:ec2:us-east-1:123456789012:vpc-security-group-ingress-rule/sgr-ef811eed623706695",
+            "cidr_ipv4": "0.0.0.0/0",
+            "cidr_ipv6": null,
+            "description": "The app, public",
+            "from_port": 8080,
+            "id": "sgr-ef811eed623706695",
+            "ip_protocol": "tcp",
+            "prefix_list_id": null,
+            "referenced_security_group_id": null,
+            "region": "us-east-1",
+            "security_group_id": "sg-f4e14e106d7ef9900",
+            "security_group_rule_id": "",
+            "tags": null,
+            "tags_all": {
+              "ManagedBy": "terraform",
+              "Project": "intern-task-app"
+            },
+            "to_port": 8080
+          },
+          "schema_version": 0
+        }
+      ],
+      "mode": "managed",
+      "name": "app",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "type": "aws_vpc_security_group_ingress_rule"
+    },
+    {
+      "instances": [
+        {
+          "attributes": {
+            "arn": "arn:aws:ec2:us-east-1:123456789012:vpc-security-group-ingress-rule/sgr-ed9f9def31c26a298",
+            "cidr_ipv4": "203.0.113.7/32",
+            "cidr_ipv6": null,
+            "description": "SSH from the operator only",
+            "from_port": 22,
+            "id": "sgr-ed9f9def31c26a298",
+            "ip_protocol": "tcp",
+            "prefix_list_id": null,
+            "referenced_security_group_id": null,
+            "region": "us-east-1",
+            "security_group_id": "sg-f4e14e106d7ef9900",
+            "security_group_rule_id": "",
+            "tags": null,
+            "tags_all": {
+              "ManagedBy": "terraform",
+              "Project": "intern-task-app"
+            },
+            "to_port": 22
+          },
+          "schema_version": 0
+        }
+      ],
+      "mode": "managed",
+      "name": "ssh",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "type": "aws_vpc_security_group_ingress_rule"
+    },
+    {
+      "instances": [
+        {
+          "attributes": {
+            "ami": "ami-0e86e20dae9224db8",
+            "arn": "arn:aws:ec2:us-east-1:123456789012:instance/i-403bdd51be8ef5314",
+            "associate_public_ip_address": true,
+            "availability_zone": "",
+            "capacity_reservation_specification": [
+              {
+                "capacity_reservation_preference": null,
+                "capacity_reservation_target": []
+              }
+            ],
+            "cpu_options": [
+              {
+                "amd_sev_snp": "",
+                "core_count": 1,
+                "nested_virtualization": "",
+                "threads_per_core": 2
+              }
+            ],
+            "credit_specification": [],
+            "disable_api_stop": false,
+            "disable_api_termination": false,
+            "ebs_block_device": [],
+            "ebs_optimized": false,
+            "enable_primary_ipv6": false,
+            "enclave_options": [
+              {
+                "enabled": false
+              }
+            ],
+            "ephemeral_block_device": [],
+            "force_destroy": false,
+            "get_password_data": false,
+            "hibernation": null,
+            "host_id": "",
+            "host_resource_group_arn": "",
+            "iam_instance_profile": "",
+            "id": "i-403bdd51be8ef5314",
+            "instance_initiated_shutdown_behavior": "",
+            "instance_lifecycle": "",
+            "instance_market_options": [],
+            "instance_state": "running",
+            "instance_type": "t3.micro",
+            "ipv6_address_count": 0,
+            "ipv6_addresses": [],
+            "key_name": "",
+            "launch_template": [],
+            "maintenance_options": [
+              {
+                "auto_recovery": "default"
+              }
+            ],
+            "metadata_options": [
+              {
+                "http_endpoint": "enabled",
+                "http_protocol_ipv6": "disabled",
+                "http_put_response_hop_limit": 1,
+                "http_tokens": "required",
+                "instance_metadata_tags": "disabled"
+              }
+            ],
+            "monitoring": false,
+            "network_interface": [],
+            "outpost_arn": "",
+            "password_data": "",
+            "placement_group": "",
+            "placement_group_id": "",
+            "placement_partition_number": 0,
+            "primary_network_interface": [
+              {
+                "delete_on_termination": true,
+                "network_interface_id": "eni-403bdd51be8ef5314"
+              }
+            ],
+            "primary_network_interface_id": "eni-403bdd51be8ef5314",
+            "private_dns": "",
+            "private_dns_name_options": [
+              {
+                "enable_resource_name_dns_a_record": false,
+                "enable_resource_name_dns_aaaa_record": false,
+                "hostname_type": "ip-name"
+              }
+            ],
+            "private_ip": "10.0.1.10",
+            "public_dns": "",
+            "public_ip": "203.0.113.5",
+            "region": "us-east-1",
+            "root_block_device": [
+              {
+                "delete_on_termination": true,
+                "device_name": "/dev/sda1",
+                "encrypted": true,
+                "iops": 3000,
+                "kms_key_id": "",
+                "tags": null,
+                "tags_all": {},
+                "throughput": 125,
+                "volume_id": "vol-403bdd51be8ef5314",
+                "volume_size": 16,
+                "volume_type": "gp3"
+              }
+            ],
+            "secondary_network_interface": [],
+            "secondary_private_ips": [],
+            "security_groups": [],
+            "source_dest_check": true,
+            "spot_instance_request_id": "",
+            "subnet_id": "subnet-f9c78bd6c01a0771f",
+            "tags": {
+              "Name": "intern-task-app"
+            },
+            "tags_all": {
+              "ManagedBy": "terraform",
+              "Name": "intern-task-app",
+              "Project": "intern-task-app"
+            },
+            "tenancy": "",
+            "timeouts": null,
+            "user_data": "#cloud-config\n\nusers:\n  - name: deploy\n    shell: /bin/bash\n    lock_passwd: true\n    sudo: \"ALL=(ALL) NOPASSWD:ALL\"\n\npackage_update: true\npackages:\n  - docker.io\n  - ufw\n  - curl\n\n# The real Dockerfile and source of intern-task-app, byte for byte.\nwrite_files:\n  - path: /opt/intern-task-app/Dockerfile\n    encoding: b64\n    content: IyBBbHBpbmUsIGJlY2F1c2UgdGhlIGFwcCBpcyBhIHNpbmdsZSBmaWxlIHVzaW5nIG9ubHkgdGhlIHN0YW5kYXJkIGxpYnJhcnk6CiMgdGhlcmUgaXMgbm90aGluZyB0byBjb21waWxlIGFnYWluc3QgbXVzbCwgYW5kIHRoZSBpbWFnZSBpcyB1bmRlciBoYWxmIHRoZQojIERlYmlhbiBzbGltIG9uZSwgc28gaXQgcHVsbHMsIGxvYWRzIGludG8ga2luZCBhbmQgYnVpbGRzIG9uIGEgc21hbGwKIyBpbnN0YW5jZSB0aGF0IG11Y2ggZmFzdGVyLiBQaW5uZWQgYnkgZGlnZXN0IHNvIGV2ZXJ5IGJ1aWxkIHN0YXJ0cyBmcm9tIHRoZQojIHNhbWUgYnl0ZXMuCkZST00gcHl0aG9uOjMuMTQtYWxwaW5lQHNoYTI1NjpmYzQwM2MyYzUwZjQ1NjVjODdhY2QzMWVjMWMxMzRjZDNiYmQ3ODE5YTM1ZjMwMTgzMDc1MTVkN2VkMWY2Yzg2CgojIFBJRCAxIGhhcyB0d28gam9icyB0aGUgYXBwIHdhcyBuZXZlciB3cml0dGVuIGZvcjogcGFzcyBTSUdURVJNIG9uIGFuZCByZWFwCiMgb3JwaGFuZWQgcHJvY2Vzc2VzLiBQeXRob24gYXMgUElEIDEgZG9lcyBuZWl0aGVyIChtZWFzdXJlZDoga2lsbGVkIGFmdGVyCiMgdGhlIDEwIHMgc3RvcCB0aW1lb3V0LCBldmVyeSBvcnBoYW4gbGVmdCBhcyBhIHpvbWJpZSkuIHRpbmkgZG9lcyBib3RoIGluCiMgMzAga0IuIEluc3RhbGxlZCB3aXRoIGFwayByYXRoZXIgdGhhbiBjb3BpZWQgaW4gYXMgYSBiYXJlIGJpbmFyeSBzbyBpbWFnZQojIHNjYW5uZXJzIGNhbiBzZWUgdGhlIHBhY2thZ2UgYW5kIGl0cyB2ZXJzaW9uLgpSVU4gYXBrIGFkZCAtLW5vLWNhY2hlICd0aW5pPX4wLjE5JwoKIyBUaGUgYmFzZSBpbWFnZSBzaGlwcyBubyBieXRlY29kZSwgYW5kIHRoaXMgY29udGFpbmVyIGlzIG5vbi1yb290IHdpdGggYQojIHJlYWQtb25seSByb290LCBzbyBpdCBjb3VsZCBuZXZlciB3cml0ZSBhbnk6IHdpdGhvdXQgdGhpcyBsaW5lIGV2ZXJ5IHN0YXJ0CiMgY29tcGlsZXMgdGhlIDYwIHN0YW5kYXJkLWxpYnJhcnkgbW9kdWxlcyB0aGUgYXBwIGltcG9ydHMgKDgwIG1zIG1lYXN1cmVkKS4KUlVOIHB5dGhvbiAtYyAiaW1wb3J0IGh0dHAuc2VydmVyIgoKIyBUaGUgaW1hZ2UncyBwb3J0LiBUaGUgVGVycmFmb3JtIG1vZHVsZSByZWFkcyBpdCBmcm9tIHRoaXMgbGluZTsgdGhlCiMgRGVwbG95bWVudCBzZXRzIFBPUlQgaXRzZWxmLCBuZXh0IHRvIGl0cyBjb250YWluZXJQb3J0LiBOb3QgdGhlIGFwcCdzCiMgZGVmYXVsdCA1MDAwOiBtYWNPUyBrZWVwcyB0aGF0IHBvcnQgYnVzeSwgYW5kIHRoZSBSRUFETUUgYWxyZWFkeSBydW5zIHRoZQojIGltYWdlIG9uIDgwODAuCkVOViBQT1JUPTgwODAKRVhQT1NFICR7UE9SVH0KCldPUktESVIgL2FwcApDT1BZIGFwcC9hcHAucHkgLgoKIyBOdW1lcmljLCBzbyBLdWJlcm5ldGVzIGNhbiBjaGVjayBydW5Bc05vblJvb3Qgd2l0aG91dCByZXNvbHZpbmcgYSBuYW1lLgpVU0VSIDEwMDAxOjEwMDAxCgpFTlRSWVBPSU5UIFsiL3NiaW4vdGluaSIsICItLSJdCkNNRCBbInB5dGhvbiIsICJhcHAucHkiXQo=\n  - path: /opt/intern-task-app/app/app.py\n    encoding: b64\n    content: aW1wb3J0IGh0dHAuc2VydmVyCmltcG9ydCBvcwoKUE9SVCA9IGludChvcy5lbnZpcm9uLmdldCgiUE9SVCIsICI1MDAwIikpCgoKY2xhc3MgSGFuZGxlcihodHRwLnNlcnZlci5CYXNlSFRUUFJlcXVlc3RIYW5kbGVyKToKICAgIGRlZiBkb19HRVQoc2VsZik6CiAgICAgICAgaWYgc2VsZi5wYXRoID09ICIvaGVhbHRoeiI6CiAgICAgICAgICAgIGJvZHkgPSBiIm9rXG4iCiAgICAgICAgZWxzZToKICAgICAgICAgICAgYm9keSA9IGIiaGVsbG8gZnJvbSBpbnRlcm4tdGFza1xuIgogICAgICAgIHNlbGYuc2VuZF9yZXNwb25zZSgyMDApCiAgICAgICAgc2VsZi5zZW5kX2hlYWRlcigiQ29udGVudC1MZW5ndGgiLCBzdHIobGVuKGJvZHkpKSkKICAgICAgICBzZWxmLmVuZF9oZWFkZXJzKCkKICAgICAgICBzZWxmLndmaWxlLndyaXRlKGJvZHkpCgogICAgZGVmIGxvZ19tZXNzYWdlKHNlbGYsIGZtdCwgKmFyZ3MpOgogICAgICAgIHBhc3MKCgppZiBfX25hbWVfXyA9PSAiX19tYWluX18iOgogICAgcHJpbnQoZiJsaXN0ZW5pbmcgb24gMC4wLjAuMDp7UE9SVH0iLCBmbHVzaD1UcnVlKQogICAgaHR0cC5zZXJ2ZXIuSFRUUFNlcnZlcigoIjAuMC4wLjAiLCBQT1JUKSwgSGFuZGxlcikuc2VydmVfZm9yZXZlcigpCg==\n  - path: /etc/systemd/system/intern-task-app.service\n    content: |\n      [Unit]\n      Description=intern-task-app container\n      Requires=docker.service\n      After=docker.service network-online.target\n      Wants=network-online.target\n\n      [Service]\n      ExecStartPre=-/usr/bin/docker rm --force intern-task-app\n      ExecStart=/usr/bin/docker run --rm --name intern-task-app \\\n          --network host --read-only --cap-drop ALL \\\n          --security-opt no-new-privileges \\\n          --env PORT=8080 intern-task-app:local\n      ExecStop=/usr/bin/docker stop intern-task-app\n      Restart=always\n      RestartSec=5\n      SuccessExitStatus=143\n\n      [Install]\n      WantedBy=multi-user.target\n\nruncmd:\n  - |\n    set -eu\n\n    # Firewall first, so nothing is ever reachable by accident. The container\n    # uses the host network: ports that Docker publishes through its bridge\n    # are NATed before ufw sees them and would skip these rules.\n    ufw default deny incoming\n    ufw default allow outgoing\n    ufw allow 8080/tcp\n    ufw --force enable\n\n    # Same command as in the app's README, same Dockerfile, same tag. It needs\n    # the network (base image, package index) and first boot is the only run\n    # it gets, so a transient failure is retried before giving up.\n    for attempt in 1 2 3 4 5; do\n        docker build --tag intern-task-app:local /opt/intern-task-app && break\n        echo \"docker build failed (attempt $attempt), retrying\" >&2\n        sleep 15\n    done\n    docker image inspect intern-task-app:local >/dev/null\n\n    systemctl daemon-reload\n    systemctl enable --now intern-task-app.service\n\n    # Enabled and started is not serving. Ask the app, so cloud-init reports\n    # an error rather than success when the container did not come up.\n    curl --fail --silent --show-error --output /dev/null \\\n        --retry 15 --retry-connrefused --retry-delay 2 \\\n        http://127.0.0.1:8080/healthz\n",
+            "user_data_base64": "",
+            "user_data_replace_on_change": false,
+            "volume_tags": null,
+            "vpc_security_group_ids": [
+              "sg-f4e14e106d7ef9900"
+            ]
+          },
+          "schema_version": 2
+        }
+      ],
+      "mode": "managed",
+      "name": "app",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "type": "aws_instance"
+    }
+  ],
+  "serial": 1,
+  "terraform_version": "1.12.0",
+  "version": 4
+}

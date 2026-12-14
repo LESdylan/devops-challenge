@@ -1,0 +1,8 @@
+# Local state and plans never belong in the repository.
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+plan.bin
+*.tfvars
+!*.tfvars.example
