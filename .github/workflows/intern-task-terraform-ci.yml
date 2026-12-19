@@ -1,18 +1,28 @@
 name: intern-task-terraform ci
 
 on:
+  # The module reads intern-task-app's Dockerfile and app/, so edits there must run this too.
   pull_request:
     paths:
       - "intern-task-terraform/**"
+      - ".github/workflows/intern-task-terraform-ci.yml"
+      - "intern-task-app/Dockerfile"
+      - "intern-task-app/app/**"
   push:
     branches: [main]
     paths:
       - "intern-task-terraform/**"
+      - ".github/workflows/intern-task-terraform-ci.yml"
+      - "intern-task-app/Dockerfile"
+      - "intern-task-app/app/**"
   workflow_dispatch:
 
 jobs:
   validate:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: intern-task-terraform/terraform
     steps:
       - uses: actions/checkout@v4
 
@@ -22,6 +32,9 @@ jobs:
 
       - name: Format check
         run: terraform fmt -check -recursive
+
+      - name: Init
+        run: terraform init -backend=false -input=false -lockfile=readonly
 
       - name: Validate
         run: terraform validate
