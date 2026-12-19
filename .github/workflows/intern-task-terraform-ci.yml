@@ -43,3 +43,6 @@ jobs:
 
       - name: Validate
         run: terraform validate
+
+      - name: Test
+        run: terraform test
