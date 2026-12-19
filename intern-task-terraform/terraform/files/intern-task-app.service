@@ -1,0 +1,19 @@
+[Unit]
+Description=intern-task-app container, built from /opt/intern-task-app
+After=docker.service network-online.target
+Requires=docker.service
+Wants=network-online.target
+
+[Service]
+# systemd is the only supervisor, so docker run gets no --restart.
+Restart=always
+RestartSec=5
+TimeoutStartSec=10min
+ExecStartPre=-/usr/bin/docker rm -f intern-task-app
+ExecStartPre=/bin/sh -c '/usr/bin/docker image inspect intern-task-app:local >/dev/null 2>&1 || exec /usr/bin/docker build -t intern-task-app:local /opt/intern-task-app'
+# Host network, not -p: Docker's -p rules sit ahead of ufw and would bypass it.
+ExecStart=/usr/bin/docker run --rm --name intern-task-app --network host --read-only --cap-drop ALL --security-opt no-new-privileges intern-task-app:local
+ExecStop=/usr/bin/docker stop intern-task-app
+
+[Install]
+WantedBy=multi-user.target
