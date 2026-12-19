@@ -14,11 +14,31 @@ spec:
       labels:
         app: intern-task-app
     spec:
+      automountServiceAccountToken: false
+      securityContext:
+        # Repeats the Dockerfile's USER: the kubelet keeps only its uid, so the gid was 0.
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: intern-task-app
           image: intern-task-app:local
           # Only `kind load` puts this image on the node; IfNotPresent would try docker.io.
           imagePullPolicy: Never
+          resources:
+            requests:
+              cpu: 50m
+              memory: 32Mi
+            limits:
+              cpu: 500m
+              memory: 32Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
           ports:
             - name: http
               containerPort: 8080
