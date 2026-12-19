@@ -1,0 +1,11 @@
+# Fixed in Alpine's secdb but not yet in v3.24/main on 2026-12-19.
+vulnerabilities:
+  - id: CVE-2026-124747
+    statement: busybox wget FTP resume overflow, fixed in 1.37.0-r35. The app never runs wget.
+    expired_at: 2027-01-19
+  - id: CVE-2026-38754
+    statement: busybox ash ifsbreakup() overflow, fixed in 1.37.0-r33. The app runs no shell.
+    expired_at: 2027-01-19
+  - id: CVE-2026-119586
+    statement: sqlite CLI .recover command, fixed in 3.54.1-r1. No sqlite3 CLI is installed.
+    expired_at: 2027-01-19

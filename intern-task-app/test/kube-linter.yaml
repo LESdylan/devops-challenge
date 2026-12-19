@@ -1,0 +1,14 @@
+# Every built-in check: the default set skips both probe checks.
+checks:
+  addAllBuiltIn: true
+  exclude:
+    - sorted-keys                 # keys are grouped by meaning, not by alphabet
+    - use-namespace               # the README applies into default
+    - minimum-three-replicas      # one kind node; the drill scales to 2 when it needs a peer
+    - no-node-affinity            # one kind node
+    - non-isolated-pod            # a NetworkPolicy would be a third object; the task asks for two
+    - dnsconfig-options           # the cluster DNS default is what the Service name needs
+    - no-rolling-update-strategy  # RollingUpdate is the default; the check wants it spelled out
+    - restart-policy              # Always is the default and the only value a Deployment accepts
+    - required-annotation-email   # no owner metadata in this repo
+    - required-label-owner

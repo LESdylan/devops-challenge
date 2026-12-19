@@ -1,0 +1,39 @@
+schemaVersion: 2.0.0
+
+metadataTest:
+  user: "10001:10001"
+  entrypoint: ["/sbin/tini", "--"]
+  cmd: ["python3", "app.py"]
+  workdir: /app
+  exposedPorts: ["8080"]
+  envVars:
+    - key: PORT
+      value: "8080"
+
+fileExistenceTests:
+  - name: app.py is root-owned and read-only to the app user
+    path: /app/app.py
+    shouldExist: true
+    permissions: "-rw-r--r--"
+    uid: 0
+    gid: 0
+
+commandTests:
+  - name: runs as uid and gid 10001
+    command: id
+    expectedOutput: ["^uid=10001 gid=10001"]
+  - name: the app user cannot write next to app.py
+    command: sh
+    args: ["-c", "touch /app/x"]
+    exitCode: 1
+    expectedError: ["Permission denied"]
+  - name: pip is gone
+    command: python3
+    args: ["-c", "import pip"]
+    exitCode: 1
+    expectedError: ["No module named 'pip'"]
+  - name: ensurepip is gone, so pip cannot be reinstalled from the image
+    command: python3
+    args: ["-m", "ensurepip", "--version"]
+    exitCode: 1
+    expectedError: ["No module named ensurepip"]
