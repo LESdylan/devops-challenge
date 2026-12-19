@@ -22,3 +22,21 @@ spec:
           ports:
             - name: http
               containerPort: 8080
+          # httpGet, not tcpSocket: a hung server still accepts TCP, so tcpSocket never notices.
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 1
+            periodSeconds: 5
+            timeoutSeconds: 1
+            failureThreshold: 2
+          # Looser than readiness, so a short stall costs traffic only, not a restart.
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 1
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
