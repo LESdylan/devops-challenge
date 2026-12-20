@@ -1,18 +1,11 @@
 #!/usr/bin/env bash
-# test/aws.sh validate | plan | apply | check | replan | destroy | leftovers, settings from .env.
+# test/aws.sh plan | apply | check | replan | destroy | leftovers, settings from .env.
 # Credentials come from the AWS_PROFILE profile through a pipe: never a file, never printed.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/.." && pwd)
 mod=$root/terraform
-step=${1:?usage: test/aws.sh validate|plan|apply|check|replan|destroy|leftovers}
-
-offline() { (cd "$mod" && NET=none "$here/tb.sh" "$@"); }
-if [ "$step" = validate ]; then
-  offline terraform fmt -check -recursive -diff && echo "fmt: clean"
-  offline terraform validate -no-color
-  exit
-fi
+step=${1:?usage: test/aws.sh plan|apply|check|replan|destroy|leftovers}
 
 [ -f "$root/.env" ] || { echo "copy .env.example to .env and fill it in" >&2; exit 2; }
 set -a

@@ -30,7 +30,6 @@ prints SKIP for that check when it is not.
 
 ```sh
 cp .env.example .env   # AWS_PROFILE, ssh_cidr (your /32), SSH_KEY; no keys go in it
-make aws-validate
 make aws-plan          # writes terraform/aws.tfplan; read it before applying
 make aws-apply         # applies exactly that plan file
 make aws-check         # /healthz and / on :8080, then systemd, ufw and cloud-init over SSH

@@ -8,7 +8,7 @@ WF  := ../.github/workflows/intern-task-terraform-ci.yml
 TEST_KEY := ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBo2NY6NWbvA7FpQmMd4v2pXfivep4y+0yrjLbTSrfqN test
 
 .PHONY: all $(NAME) clean fclean re toolbox init lint plan test replace-check boot verify \
-	aws-validate aws-plan aws-apply aws-check aws-replan aws-destroy aws-leftovers
+	aws-plan aws-apply aws-check aws-replan aws-destroy aws-leftovers
 .NOTPARALLEL:
 
 all: $(NAME)
@@ -48,7 +48,7 @@ boot:
 
 verify: all lint plan test replace-check boot
 
-aws-validate aws-plan aws-apply aws-check aws-replan aws-destroy aws-leftovers:
+aws-plan aws-apply aws-check aws-replan aws-destroy aws-leftovers:
 	test/aws.sh $(@:aws-%=%)
 
 # Never the state: after aws-apply it is the only record of what is running.
