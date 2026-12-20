@@ -32,7 +32,6 @@ lint: toolbox
 	$(TB) conftest test --combine -p test/policy Dockerfile k8s/deployment.yaml k8s/service.yaml
 
 image: toolbox $(NAME)
-	$(TBD) container-structure-test test --image $(IMAGE) --config test/structure.yaml
 	test/image-check.sh $(IMAGE)
 	$(TBD) trivy image --quiet --exit-code 1 --scanners vuln --severity HIGH,CRITICAL \
 	  --ignore-unfixed --ignorefile test/trivyignore.yaml $(IMAGE)

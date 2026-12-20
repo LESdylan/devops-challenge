@@ -6,7 +6,7 @@ else comes from the pinned toolbox image (`toolbox.Dockerfile`), which is built 
 | Target | Time here | What it checks |
 | --- | --- | --- |
 | `make lint` | 3 s | hadolint, shellcheck, kubeconform `-strict` against 1.37.0 schemas, kube-linter with every built-in check (`kube-linter.yaml`), trivy config, and `policy/contract.rego`: the Dockerfile's PORT and USER match containerPort, both probes, targetPort and runAsUser/runAsGroup |
-| `make image` | 15 s | builds `intern-task-app:local`, then `structure.yaml` (user, entrypoint, env, file modes, no pip), exact bodies, `docker stop` under 2 s, and no HIGH or CRITICAL CVE outside `trivyignore.yaml` |
+| `make image` | 15 s | builds `intern-task-app:local`, then exact bodies, no pip or ensurepip, no write to `/app` as the app user, `docker stop` under 2 s, and no HIGH or CRITICAL CVE outside `trivyignore.yaml` |
 | `make e2e` | 50 s | fresh kind cluster `intern-task-e2e`: rollout, exact bodies in-cluster and through the README's port-forward, 0 restarts, 0 Warning events, the restricted Pod Security level, strict server-side dry-run. Deleted afterwards unless `KEEP=1` |
 | `make drill` | 2.5 min | on the kept cluster: a 15 s stall costs readiness only, a 60 s hang gets a liveness restart, and an image the node lacks fails at once under `Never` |
 | `make measure` | 40 s | cgroup memory and CPU of the app pod, idle and under load |

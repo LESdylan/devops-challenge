@@ -23,6 +23,16 @@ echo "GET /        -> $root"
 [ "$healthz" = ok ] || fail "/healthz body, want 'ok'"
 [ "$root" = 'hello from intern-task' ] || fail "/ body, want 'hello from intern-task'"
 
+refused() {
+  local want=$1 out
+  shift
+  if out=$(docker exec "$name" "$@" 2>&1); then fail "$* should fail as the app user"; fi
+  case $out in *"$want"*) echo "refused: $*" ;; *) fail "$*: $out" ;; esac
+}
+refused "No module named 'pip'" python3 -c 'import pip'
+refused "No module named ensurepip" python3 -m ensurepip --version
+refused "Permission denied" touch /app/x
+
 # -t 10 is explicit: the Docker 29.9 CLI with no -t killed after about 3 s, which hid the 10 s hang.
 TIMEFORMAT=%R
 took=$({ time docker stop -t 10 "$name" >/dev/null; } 2>&1)
